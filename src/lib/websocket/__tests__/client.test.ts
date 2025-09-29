@@ -1,0 +1,1 @@
+import { WebSocketClient, WSMessage, ConnectionStatus } from '../client';\nimport { StateSynchronizer } from '../../state/synchronization';\nimport { createTestState } from '../../state/initial';\nimport { StateAction } from '../../state/types';\n\n// Mock Socket.IO\nconst mockSocket = {\n  connected: false,\n  connect: jest.fn(),\n  disconnect: jest.fn(),\n  emit: jest.fn(),\

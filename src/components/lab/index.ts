@@ -1,0 +1,1 @@
+// Lab component exports\nexport { LabContainer } from './LabContainer';\nexport { DataTableView } from './DataTableView';\nexport { WorkflowsView } from './WorkflowsView';\nexport { ResearchView } from './ResearchView';"
