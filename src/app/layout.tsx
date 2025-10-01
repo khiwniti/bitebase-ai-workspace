@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
+import { AuthProvider } from '@/lib/auth/context';
+import { BiteBaseStateProvider } from '@/lib/state';
+import { AsyncErrorBoundary } from '@/components/ui/error-boundary';
 
 const inter = Inter({ subsets: ['latin'] });
 
@@ -17,7 +20,13 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={inter.className}>
-        {children}
+        <AsyncErrorBoundary>
+          <AuthProvider>
+            <BiteBaseStateProvider>
+              {children}
+            </BiteBaseStateProvider>
+          </AuthProvider>
+        </AsyncErrorBoundary>
       </body>
     </html>
   );

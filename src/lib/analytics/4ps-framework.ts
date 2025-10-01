@@ -64,8 +64,9 @@ export interface MenuPerformanceMetrics {
     orderCount: number;
     profitMargin: number;
   }>;
-}ex
-port interface ProfitabilityMetrics {
+}
+
+export interface ProfitabilityMetrics {
   overallProfitMargin: number;
   profitabilityByCategory: Record<string, number>;
   profitabilityByCuisine: Record<CuisineType, number>;

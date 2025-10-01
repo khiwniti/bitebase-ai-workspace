@@ -284,6 +284,127 @@ export const BANGKOK_FB_TEMPLATES: ReportTemplate[] = [
     defaultFilters: [],
     requiredFields: ['tableTurnover', 'foodCost', 'revenue', 'hour', 'staffCount'],
     tags: ['operations', 'efficiency', 'costs']
+  },
+  {
+    id: 'bangkok-district-heatmap',
+    name: 'Bangkok District Heat Map Analysis',
+    description: 'Real-time performance visualization across all Bangkok districts',
+    category: 'location',
+    sections: [
+      {
+        id: 'district-heatmap-revenue',
+        title: 'Revenue Heat Map',
+        type: 'chart',
+        chartType: 'bar',
+        description: 'Revenue distribution heat map across Bangkok districts'
+      },
+      {
+        id: 'district-heatmap-customers',
+        title: 'Customer Density Heat Map',
+        type: 'chart',
+        chartType: 'bar',
+        description: 'Customer density across Bangkok districts'
+      },
+      {
+        id: 'zone-performance',
+        title: 'Zone Performance Comparison',
+        type: 'chart',
+        chartType: 'bar',
+        description: 'Performance comparison across Bangkok zones (Central, North, South, East, West)'
+      },
+      {
+        id: 'top-districts',
+        title: 'Top Performing Districts',
+        type: 'table',
+        description: 'Highest performing districts by revenue and customer metrics'
+      }
+    ],
+    defaultFilters: [],
+    requiredFields: ['district', 'revenue', 'customerCount', 'zone'],
+    tags: ['location', 'geography', 'heatmap', 'bangkok']
+  },
+  {
+    id: 'peak-hours-by-district',
+    name: 'Peak Hours Analysis by District',
+    description: 'Detailed analysis of peak operating hours across Bangkok districts',
+    category: 'operations',
+    sections: [
+      {
+        id: 'overall-peak-hours',
+        title: 'Overall Peak Hours',
+        type: 'chart',
+        chartType: 'line',
+        description: 'Peak hours across all districts'
+      },
+      {
+        id: 'district-specific-peaks',
+        title: 'District-Specific Peak Hours',
+        type: 'chart',
+        chartType: 'bar',
+        description: 'Peak hours breakdown by district'
+      },
+      {
+        id: 'hourly-revenue-trend',
+        title: 'Hourly Revenue Trends',
+        type: 'chart',
+        chartType: 'line',
+        description: 'Revenue trends throughout the day'
+      },
+      {
+        id: 'peak-hour-recommendations',
+        title: 'Staffing Recommendations',
+        type: 'table',
+        description: 'Recommended staffing levels based on peak hours'
+      }
+    ],
+    defaultFilters: [],
+    requiredFields: ['district', 'hour', 'revenue', 'orders', 'customerCount'],
+    tags: ['operations', 'peak-hours', 'district', 'bangkok']
+  },
+  {
+    id: 'thai-menu-performance',
+    name: 'Thai Menu Item Performance Analysis',
+    description: 'Comprehensive analysis of Thai cuisine menu items and dishes',
+    category: 'menu',
+    sections: [
+      {
+        id: 'top-thai-dishes',
+        title: 'Top Thai Dishes',
+        type: 'chart',
+        chartType: 'bar',
+        description: 'Best performing Thai dishes by revenue'
+      },
+      {
+        id: 'dish-category-breakdown',
+        title: 'Dish Category Performance',
+        type: 'chart',
+        chartType: 'pie',
+        description: 'Performance by dish category (appetizers, mains, desserts, beverages)'
+      },
+      {
+        id: 'price-vs-popularity',
+        title: 'Price vs Popularity Analysis',
+        type: 'chart',
+        chartType: 'scatter',
+        description: 'Relationship between menu item price and order frequency'
+      },
+      {
+        id: 'seasonal-menu-trends',
+        title: 'Seasonal Menu Trends',
+        type: 'chart',
+        chartType: 'line',
+        description: 'Menu item popularity trends across seasons'
+      },
+      {
+        id: 'menu-profitability-matrix',
+        title: 'Menu Profitability Matrix',
+        type: 'table',
+        description: 'Profitability analysis for each menu item'
+      }
+    ],
+    defaultFilters: [],
+    requiredFields: ['menuItem', 'menuItemThai', 'category', 'revenue', 'orders', 'avgPrice', 'rating'],
+    tags: ['menu', 'thai-cuisine', 'performance', 'profitability']
   }
 ];
 

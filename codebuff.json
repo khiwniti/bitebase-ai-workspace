@@ -1,0 +1,18 @@
+{
+  "description": "Template configuration for this project. See https://www.codebuff.com/config for all options.",
+  "startupProcesses": [
+    {
+      "name": "frontend",
+      "command": "npm run dev",
+      "enabled": true,
+      "stdoutFile": "logs/frontend.log"
+    },
+    {
+      "name": "backend",
+      "command": "npm run server:dev",
+      "enabled": true,
+      "stdoutFile": "logs/backend.log"
+    }
+  ],
+  "fileChangeHooks": []
+}

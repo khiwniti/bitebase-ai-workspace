@@ -57,7 +57,7 @@ export class UserRepository extends BaseRepository<User, CreateUserInput, Update
       );
 
       return this.mapRowToEntity(result.rows[0]);
-    } catch (error) {
+    } catch (error: any) {
       // Handle unique constraint violation for email
       if (error.code === '23505' && error.constraint === 'users_email_key') {
         throw new Error('Email address is already registered');
@@ -190,7 +190,7 @@ export class UserRepository extends BaseRepository<User, CreateUserInput, Update
         [passwordHash, id]
       );
 
-      return result.rowCount > 0;
+      return (result.rowCount ?? 0) > 0;
     } catch (error) {
       console.error('Error changing password:', error);
       throw error;
@@ -308,7 +308,7 @@ export class UserRepository extends BaseRepository<User, CreateUserInput, Update
         [id]
       );
 
-      return result.rowCount > 0;
+      return (result.rowCount ?? 0) > 0;
     } catch (error) {
       console.error('Error deleting user:', error);
       throw error;

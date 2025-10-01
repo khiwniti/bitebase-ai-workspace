@@ -1,1 +1,394 @@
-'use client';\n\nimport React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';\nimport { BiteBaseState, StateAction, StateSyncEvent } from './types';\nimport { StateSynchronizer, StateListener } from './synchronization';\nimport { createInitialState } from './initial';\n\n// Context types\ninterface BiteBaseStateContextType {\n  state: BiteBaseState;\n  dispatch: (action: StateAction) => void;\n  synchronizer: StateSynchronizer;\n  isLoading: boolean;\n  error: string | null;\n}\n\n// Create context\nconst BiteBaseStateContext = createContext<BiteBaseStateContextType | null>(null);\n\n// Provider component\ninterface BiteBaseStateProviderProps {\n  children: React.ReactNode;\n  initialState?: BiteBaseState;\n  autoLoad?: boolean;\n  autoSave?: boolean;\n  autoSaveInterval?: number;\n}\n\nexport function BiteBaseStateProvider({\n  children,\n  initialState,\n  autoLoad = true,\n  autoSave = true,\n  autoSaveInterval = 5000\n}: BiteBaseStateProviderProps) {\n  const [state, setState] = useState<BiteBaseState>(() => \n    initialState || createInitialState()\n  );\n  const [isLoading, setIsLoading] = useState(false);\n  const [error, setError] = useState<string | null>(null);\n  \n  const synchronizerRef = useRef<StateSynchronizer | null>(null);\n  \n  // Initialize synchronizer\n  useEffect(() => {\n    try {\n      const initialStateToUse = initialState || createInitialState();\n      synchronizerRef.current = new StateSynchronizer(initialStateToUse);\n      \n      // Configure auto-save\n      synchronizerRef.current.configureAutoSave(autoSave, autoSaveInterval);\n      \n      // Subscribe to state changes\n      const unsubscribe = synchronizerRef.current.subscribe((event: StateSyncEvent) => {\n        if (event.type === 'state_update' || event.type === 'state_reset') {\n          setState(synchronizerRef.current!.getState());\n        }\n      });\n      \n      // Load saved state if enabled\n      if (autoLoad) {\n        setIsLoading(true);\n        const loaded = synchronizerRef.current.load();\n        if (loaded) {\n          setState(synchronizerRef.current.getState());\n        }\n        setIsLoading(false);\n      }\n      \n      // Set initial state\n      setState(synchronizerRef.current.getState());\n      \n      return () => {\n        unsubscribe();\n        synchronizerRef.current?.destroy();\n      };\n    } catch (err) {\n      setError(err instanceof Error ? err.message : 'Failed to initialize state');\n      setIsLoading(false);\n    }\n  }, [initialState, autoLoad, autoSave, autoSaveInterval]);\n  \n  // Dispatch function\n  const dispatch = useCallback((action: StateAction) => {\n    try {\n      setError(null);\n      synchronizerRef.current?.dispatch(action);\n    } catch (err) {\n      setError(err instanceof Error ? err.message : 'Failed to dispatch action');\n    }\n  }, []);\n  \n  const contextValue: BiteBaseStateContextType = {\n    state,\n    dispatch,\n    synchronizer: synchronizerRef.current!,\n    isLoading,\n    error\n  };\n  \n  return (\n    <BiteBaseStateContext.Provider value={contextValue}>\n      {children}\n    </BiteBaseStateContext.Provider>\n  );\n}\n\n// Hook to use the state context\nexport function useBiteBaseState(): BiteBaseStateContextType {\n  const context = useContext(BiteBaseStateContext);\n  \n  if (!context) {\n    throw new Error('useBiteBaseState must be used within a BiteBaseStateProvider');\n  }\n  \n  return context;\n}\n\n// Specialized hooks for different parts of the state\n\n// Chat state hooks\nexport function useChatState() {\n  const { state, dispatch } = useBiteBaseState();\n  \n  const addMessage = useCallback((message: any) => {\n    dispatch({ type: 'CHAT_ADD_MESSAGE', payload: message });\n  }, [dispatch]);\n  \n  const updateMessage = useCallback((id: string, updates: any) => {\n    dispatch({ type: 'CHAT_UPDATE_MESSAGE', payload: { id, updates } });\n  }, [dispatch]);\n  \n  const removeMessage = useCallback((id: string) => {\n    dispatch({ type: 'CHAT_REMOVE_MESSAGE', payload: id });\n  }, [dispatch]);\n  \n  const clearMessages = useCallback(() => {\n    dispatch({ type: 'CHAT_CLEAR_MESSAGES' });\n  }, [dispatch]);\n  \n  const setLoading = useCallback((loading: boolean) => {\n    dispatch({ type: 'CHAT_SET_LOADING', payload: loading });\n  }, [dispatch]);\n  \n  const setError = useCallback((error: string | null) => {\n    dispatch({ type: 'CHAT_SET_ERROR', payload: error });\n  }, [dispatch]);\n  \n  const updateSettings = useCallback((settings: any) => {\n    dispatch({ type: 'CHAT_UPDATE_SETTINGS', payload: settings });\n  }, [dispatch]);\n  \n  return {\n    ...state.chat,\n    addMessage,\n    updateMessage,\n    removeMessage,\n    clearMessages,\n    setLoading,\n    setError,\n    updateSettings\n  };\n}\n\n// Lab state hooks\nexport function useLabState() {\n  const { state, dispatch } = useBiteBaseState();\n  \n  const setActiveDataset = useCallback((datasetId: string | null) => {\n    dispatch({ type: 'LAB_SET_ACTIVE_DATASET', payload: datasetId });\n  }, [dispatch]);\n  \n  const addDataset = useCallback((dataset: any) => {\n    dispatch({ type: 'LAB_ADD_DATASET', payload: dataset });\n  }, [dispatch]);\n  \n  const updateDataset = useCallback((id: string, updates: any) => {\n    dispatch({ type: 'LAB_UPDATE_DATASET', payload: { id, updates } });\n  }, [dispatch]);\n  \n  const removeDataset = useCallback((id: string) => {\n    dispatch({ type: 'LAB_REMOVE_DATASET', payload: id });\n  }, [dispatch]);\n  \n  const setActiveView = useCallback((view: 'data' | 'workflows' | 'research') => {\n    dispatch({ type: 'LAB_SET_ACTIVE_VIEW', payload: view });\n  }, [dispatch]);\n  \n  const addFilter = useCallback((filter: any) => {\n    dispatch({ type: 'LAB_ADD_FILTER', payload: filter });\n  }, [dispatch]);\n  \n  const removeFilter = useCallback((filterId: string) => {\n    dispatch({ type: 'LAB_REMOVE_FILTER', payload: filterId });\n  }, [dispatch]);\n  \n  const setSort = useCallback((sortConfig: any) => {\n    dispatch({ type: 'LAB_SET_SORT', payload: sortConfig });\n  }, [dispatch]);\n  \n  const selectRows = useCallback((rowIds: string[]) => {\n    dispatch({ type: 'LAB_SELECT_ROWS', payload: rowIds });\n  }, [dispatch]);\n  \n  return {\n    ...state.lab,\n    setActiveDataset,\n    addDataset,\n    updateDataset,\n    removeDataset,\n    setActiveView,\n    addFilter,\n    removeFilter,\n    setSort,\n    selectRows\n  };\n}\n\n// Notebook state hooks\nexport function useNotebookState() {\n  const { state, dispatch } = useBiteBaseState();\n  \n  const setActiveReport = useCallback((reportId: string | null) => {\n    dispatch({ type: 'NOTEBOOK_SET_ACTIVE_REPORT', payload: reportId });\n  }, [dispatch]);\n  \n  const addReport = useCallback((report: any) => {\n    dispatch({ type: 'NOTEBOOK_ADD_REPORT', payload: report });\n  }, [dispatch]);\n  \n  const updateReport = useCallback((id: string, updates: any) => {\n    dispatch({ type: 'NOTEBOOK_UPDATE_REPORT', payload: { id, updates } });\n  }, [dispatch]);\n  \n  const removeReport = useCallback((id: string) => {\n    dispatch({ type: 'NOTEBOOK_REMOVE_REPORT', payload: id });\n  }, [dispatch]);\n  \n  const addChart = useCallback((chart: any) => {\n    dispatch({ type: 'NOTEBOOK_ADD_CHART', payload: chart });\n  }, [dispatch]);\n  \n  const updateChart = useCallback((id: string, updates: any) => {\n    dispatch({ type: 'NOTEBOOK_UPDATE_CHART', payload: { id, updates } });\n  }, [dispatch]);\n  \n  const removeChart = useCallback((id: string) => {\n    dispatch({ type: 'NOTEBOOK_REMOVE_CHART', payload: id });\n  }, [dispatch]);\n  \n  return {\n    ...state.notebook,\n    setActiveReport,\n    addReport,\n    updateReport,\n    removeReport,\n    addChart,\n    updateChart,\n    removeChart\n  };\n}\n\n// App state hooks\nexport function useAppState() {\n  const { state, dispatch } = useBiteBaseState();\n  \n  const setMode = useCallback((mode: 'lab' | 'notebook') => {\n    dispatch({ type: 'APP_SET_MODE', payload: mode });\n  }, [dispatch]);\n  \n  const toggleChatSidebar = useCallback(() => {\n    dispatch({ type: 'APP_TOGGLE_CHAT_SIDEBAR' });\n  }, [dispatch]);\n  \n  const toggleSidebar = useCallback(() => {\n    dispatch({ type: 'APP_TOGGLE_SIDEBAR' });\n  }, [dispatch]);\n  \n  const setLoading = useCallback((loading: boolean) => {\n    dispatch({ type: 'APP_SET_LOADING', payload: loading });\n  }, [dispatch]);\n  \n  const addNotification = useCallback((notification: any) => {\n    dispatch({ type: 'APP_ADD_NOTIFICATION', payload: notification });\n  }, [dispatch]);\n  \n  const removeNotification = useCallback((id: string) => {\n    dispatch({ type: 'APP_REMOVE_NOTIFICATION', payload: id });\n  }, [dispatch]);\n  \n  const openModal = useCallback((modal: any) => {\n    dispatch({ type: 'APP_OPEN_MODAL', payload: modal });\n  }, [dispatch]);\n  \n  const closeModal = useCallback((id: string) => {\n    dispatch({ type: 'APP_CLOSE_MODAL', payload: id });\n  }, [dispatch]);\n  \n  const setUser = useCallback((user: any) => {\n    dispatch({ type: 'APP_SET_USER', payload: user });\n  }, [dispatch]);\n  \n  return {\n    ...state.app,\n    setMode,\n    toggleChatSidebar,\n    toggleSidebar,\n    setLoading,\n    addNotification,\n    removeNotification,\n    openModal,\n    closeModal,\n    setUser\n  };\n}\n\n// Utility hooks\n\n// Hook for state persistence\nexport function useStatePersistence() {\n  const { synchronizer } = useBiteBaseState();\n  \n  const save = useCallback((key?: string) => {\n    synchronizer.save(key);\n  }, [synchronizer]);\n  \n  const load = useCallback((key?: string) => {\n    return synchronizer.load(key);\n  }, [synchronizer]);\n  \n  const exportState = useCallback(() => {\n    return synchronizer.export();\n  }, [synchronizer]);\n  \n  const importState = useCallback((jsonData: string) => {\n    synchronizer.import(jsonData);\n  }, [synchronizer]);\n  \n  return {\n    save,\n    load,\n    export: exportState,\n    import: importState\n  };\n}\n\n// Hook for state history\nexport function useStateHistory() {\n  const { synchronizer } = useBiteBaseState();\n  \n  const undo = useCallback(() => {\n    return synchronizer.undo();\n  }, [synchronizer]);\n  \n  const getHistory = useCallback(() => {\n    return synchronizer.getHistory();\n  }, [synchronizer]);\n  \n  const reset = useCallback((newState?: BiteBaseState) => {\n    synchronizer.reset(newState);\n  }, [synchronizer]);\n  \n  return {\n    undo,\n    getHistory,\n    reset\n  };\n}\n\n// Hook for state statistics\nexport function useStateStats() {\n  const { synchronizer } = useBiteBaseState();\n  const [stats, setStats] = useState(() => synchronizer.getStats());\n  \n  useEffect(() => {\n    const interval = setInterval(() => {\n      setStats(synchronizer.getStats());\n    }, 1000);\n    \n    return () => clearInterval(interval);\n  }, [synchronizer]);\n  \n  return stats;\n}\n\n// Hook for subscribing to specific state changes\nexport function useStateSubscription(listener: StateListener) {\n  const { synchronizer } = useBiteBaseState();\n  \n  useEffect(() => {\n    const unsubscribe = synchronizer.subscribe(listener);\n    return unsubscribe;\n  }, [synchronizer, listener]);\n}"
+'use client';
+
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import { BiteBaseState, StateAction, StateSyncEvent } from './types';
+import { StateSynchronizer, StateListener } from './synchronization';
+import { createInitialState } from './initial';
+
+// Context types
+interface BiteBaseStateContextType {
+  state: BiteBaseState;
+  dispatch: (action: StateAction) => void;
+  synchronizer: StateSynchronizer;
+  isLoading: boolean;
+  error: string | null;
+}
+
+// Create context
+const BiteBaseStateContext = createContext<BiteBaseStateContextType | null>(null);
+
+// Provider component
+interface BiteBaseStateProviderProps {
+  children: React.ReactNode;
+  initialState?: BiteBaseState;
+  autoLoad?: boolean;
+  autoSave?: boolean;
+  autoSaveInterval?: number;
+}
+
+export function BiteBaseStateProvider({
+  children,
+  initialState,
+  autoLoad = true,
+  autoSave = true,
+  autoSaveInterval = 5000
+}: BiteBaseStateProviderProps) {
+  const [state, setState] = useState<BiteBaseState>(() =>
+    initialState || createInitialState()
+  );
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const synchronizerRef = useRef<StateSynchronizer | null>(null);
+
+  // Initialize synchronizer
+  useEffect(() => {
+    try {
+      const initialStateToUse = initialState || createInitialState();
+      synchronizerRef.current = new StateSynchronizer(initialStateToUse);
+
+      // Configure auto-save
+      synchronizerRef.current.configureAutoSave(autoSave, autoSaveInterval);
+
+      // Subscribe to state changes
+      const unsubscribe = synchronizerRef.current.subscribe((event: StateSyncEvent) => {
+        if (event.type === 'state_update' || event.type === 'state_reset') {
+          setState(synchronizerRef.current!.getState());
+        }
+      });
+
+      // Load saved state if enabled
+      if (autoLoad) {
+        setIsLoading(true);
+        const loaded = synchronizerRef.current.load();
+        if (loaded) {
+          setState(synchronizerRef.current.getState());
+        }
+        setIsLoading(false);
+      }
+
+      // Set initial state
+      setState(synchronizerRef.current.getState());
+
+      return () => {
+        unsubscribe();
+        synchronizerRef.current?.destroy();
+      };
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to initialize state');
+      setIsLoading(false);
+    }
+  }, [initialState, autoLoad, autoSave, autoSaveInterval]);
+
+  // Dispatch function
+  const dispatch = useCallback((action: StateAction) => {
+    try {
+      setError(null);
+      synchronizerRef.current?.dispatch(action);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to dispatch action');
+    }
+  }, []);
+
+  const contextValue: BiteBaseStateContextType = {
+    state,
+    dispatch,
+    synchronizer: synchronizerRef.current!,
+    isLoading,
+    error
+  };
+
+  return (
+    <BiteBaseStateContext.Provider value={contextValue}>
+      {children}
+    </BiteBaseStateContext.Provider>
+  );
+}
+
+// Hook to use the state context
+export function useBiteBaseState(): BiteBaseStateContextType {
+  const context = useContext(BiteBaseStateContext);
+
+  if (!context) {
+    throw new Error('useBiteBaseState must be used within a BiteBaseStateProvider');
+  }
+
+  return context;
+}
+
+// Specialized hooks for different parts of the state
+
+// Chat state hooks
+export function useChatState() {
+  const { state, dispatch } = useBiteBaseState();
+
+  const addMessage = useCallback((message: any) => {
+    dispatch({ type: 'CHAT_ADD_MESSAGE', payload: message });
+  }, [dispatch]);
+
+  const updateMessage = useCallback((id: string, updates: any) => {
+    dispatch({ type: 'CHAT_UPDATE_MESSAGE', payload: { id, updates } });
+  }, [dispatch]);
+
+  const removeMessage = useCallback((id: string) => {
+    dispatch({ type: 'CHAT_REMOVE_MESSAGE', payload: id });
+  }, [dispatch]);
+
+  const clearMessages = useCallback(() => {
+    dispatch({ type: 'CHAT_CLEAR_MESSAGES' });
+  }, [dispatch]);
+
+  const setLoading = useCallback((loading: boolean) => {
+    dispatch({ type: 'CHAT_SET_LOADING', payload: loading });
+  }, [dispatch]);
+
+  const setError = useCallback((error: string | null) => {
+    dispatch({ type: 'CHAT_SET_ERROR', payload: error });
+  }, [dispatch]);
+
+  const updateSettings = useCallback((settings: any) => {
+    dispatch({ type: 'CHAT_UPDATE_SETTINGS', payload: settings });
+  }, [dispatch]);
+
+  return {
+    ...state.chat,
+    addMessage,
+    updateMessage,
+    removeMessage,
+    clearMessages,
+    setLoading,
+    setError,
+    updateSettings
+  };
+}
+
+// Lab state hooks
+export function useLabState() {
+  const { state, dispatch } = useBiteBaseState();
+
+  const setActiveDataset = useCallback((datasetId: string | null) => {
+    dispatch({ type: 'LAB_SET_ACTIVE_DATASET', payload: datasetId });
+  }, [dispatch]);
+
+  const addDataset = useCallback((dataset: any) => {
+    dispatch({ type: 'LAB_ADD_DATASET', payload: dataset });
+  }, [dispatch]);
+
+  const updateDataset = useCallback((id: string, updates: any) => {
+    dispatch({ type: 'LAB_UPDATE_DATASET', payload: { id, updates } });
+  }, [dispatch]);
+
+  const removeDataset = useCallback((id: string) => {
+    dispatch({ type: 'LAB_REMOVE_DATASET', payload: id });
+  }, [dispatch]);
+
+  const setActiveView = useCallback((view: 'data' | 'workflows' | 'research') => {
+    dispatch({ type: 'LAB_SET_ACTIVE_VIEW', payload: view });
+  }, [dispatch]);
+
+  const addFilter = useCallback((filter: any) => {
+    dispatch({ type: 'LAB_ADD_FILTER', payload: filter });
+  }, [dispatch]);
+
+  const removeFilter = useCallback((filterId: string) => {
+    dispatch({ type: 'LAB_REMOVE_FILTER', payload: filterId });
+  }, [dispatch]);
+
+  const setSort = useCallback((sortConfig: any) => {
+    dispatch({ type: 'LAB_SET_SORT', payload: sortConfig });
+  }, [dispatch]);
+
+  const selectRows = useCallback((rowIds: string[]) => {
+    dispatch({ type: 'LAB_SELECT_ROWS', payload: rowIds });
+  }, [dispatch]);
+
+  return {
+    ...state.lab,
+    setActiveDataset,
+    addDataset,
+    updateDataset,
+    removeDataset,
+    setActiveView,
+    addFilter,
+    removeFilter,
+    setSort,
+    selectRows
+  };
+}
+
+// Notebook state hooks
+export function useNotebookState() {
+  const { state, dispatch } = useBiteBaseState();
+
+  const setActiveReport = useCallback((reportId: string | null) => {
+    dispatch({ type: 'NOTEBOOK_SET_ACTIVE_REPORT', payload: reportId });
+  }, [dispatch]);
+
+  const addReport = useCallback((report: any) => {
+    dispatch({ type: 'NOTEBOOK_ADD_REPORT', payload: report });
+  }, [dispatch]);
+
+  const updateReport = useCallback((id: string, updates: any) => {
+    dispatch({ type: 'NOTEBOOK_UPDATE_REPORT', payload: { id, updates } });
+  }, [dispatch]);
+
+  const removeReport = useCallback((id: string) => {
+    dispatch({ type: 'NOTEBOOK_REMOVE_REPORT', payload: id });
+  }, [dispatch]);
+
+  const addChart = useCallback((chart: any) => {
+    dispatch({ type: 'NOTEBOOK_ADD_CHART', payload: chart });
+  }, [dispatch]);
+
+  const updateChart = useCallback((id: string, updates: any) => {
+    dispatch({ type: 'NOTEBOOK_UPDATE_CHART', payload: { id, updates } });
+  }, [dispatch]);
+
+  const removeChart = useCallback((id: string) => {
+    dispatch({ type: 'NOTEBOOK_REMOVE_CHART', payload: id });
+  }, [dispatch]);
+
+  return {
+    ...state.notebook,
+    setActiveReport,
+    addReport,
+    updateReport,
+    removeReport,
+    addChart,
+    updateChart,
+    removeChart
+  };
+}
+
+// App state hooks
+export function useAppState() {
+  const { state, dispatch } = useBiteBaseState();
+
+  const setMode = useCallback((mode: 'lab' | 'notebook') => {
+    dispatch({ type: 'APP_SET_MODE', payload: mode });
+  }, [dispatch]);
+
+  const toggleChatSidebar = useCallback(() => {
+    dispatch({ type: 'APP_TOGGLE_CHAT_SIDEBAR' });
+  }, [dispatch]);
+
+  const toggleSidebar = useCallback(() => {
+    dispatch({ type: 'APP_TOGGLE_SIDEBAR' });
+  }, [dispatch]);
+
+  const setLoading = useCallback((loading: boolean) => {
+    dispatch({ type: 'APP_SET_LOADING', payload: loading });
+  }, [dispatch]);
+
+  const addNotification = useCallback((notification: any) => {
+    dispatch({ type: 'APP_ADD_NOTIFICATION', payload: notification });
+  }, [dispatch]);
+
+  const removeNotification = useCallback((id: string) => {
+    dispatch({ type: 'APP_REMOVE_NOTIFICATION', payload: id });
+  }, [dispatch]);
+
+  const openModal = useCallback((modal: any) => {
+    dispatch({ type: 'APP_OPEN_MODAL', payload: modal });
+  }, [dispatch]);
+
+  const closeModal = useCallback((id: string) => {
+    dispatch({ type: 'APP_CLOSE_MODAL', payload: id });
+  }, [dispatch]);
+
+  const setUser = useCallback((user: any) => {
+    dispatch({ type: 'APP_SET_USER', payload: user });
+  }, [dispatch]);
+
+  return {
+    ...state.app,
+    setMode,
+    toggleChatSidebar,
+    toggleSidebar,
+    setLoading,
+    addNotification,
+    removeNotification,
+    openModal,
+    closeModal,
+    setUser
+  };
+}
+
+// Utility hooks
+
+// Hook for state persistence
+export function useStatePersistence() {
+  const { synchronizer } = useBiteBaseState();
+
+  const save = useCallback((key?: string) => {
+    synchronizer.save(key);
+  }, [synchronizer]);
+
+  const load = useCallback((key?: string) => {
+    return synchronizer.load(key);
+  }, [synchronizer]);
+
+  const exportState = useCallback(() => {
+    return synchronizer.export();
+  }, [synchronizer]);
+
+  const importState = useCallback((jsonData: string) => {
+    synchronizer.import(jsonData);
+  }, [synchronizer]);
+
+  return {
+    save,
+    load,
+    export: exportState,
+    import: importState
+  };
+}
+
+// Hook for state history
+export function useStateHistory() {
+  const { synchronizer } = useBiteBaseState();
+
+  const undo = useCallback(() => {
+    return synchronizer.undo();
+  }, [synchronizer]);
+
+  const getHistory = useCallback(() => {
+    return synchronizer.getHistory();
+  }, [synchronizer]);
+
+  const reset = useCallback((newState?: BiteBaseState) => {
+    synchronizer.reset(newState);
+  }, [synchronizer]);
+
+  return {
+    undo,
+    getHistory,
+    reset
+  };
+}
+
+// Hook for state statistics
+export function useStateStats() {
+  const { synchronizer } = useBiteBaseState();
+  const [stats, setStats] = useState(() => synchronizer.getStats());
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setStats(synchronizer.getStats());
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [synchronizer]);
+
+  return stats;
+}
+
+// Hook for subscribing to specific state changes
+export function useStateSubscription(listener: StateListener) {
+  const { synchronizer } = useBiteBaseState();
+
+  useEffect(() => {
+    const unsubscribe = synchronizer.subscribe(listener);
+    return unsubscribe;
+  }, [synchronizer, listener]);
+}

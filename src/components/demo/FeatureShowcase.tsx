@@ -9,10 +9,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { 
-  Sparkles, 
-  Play, 
-  Pause, 
+import {
+  Sparkles,
+  Play,
+  Pause,
   RotateCcw,
   Zap,
   Database,
@@ -172,7 +172,7 @@ export function FeatureShowcase() {
 
   useEffect(() => {
     let interval: NodeJS.Timeout;
-    
+
     if (isPlaying && currentDemo) {
       interval = setInterval(() => {
         setCurrentStep(prev => {
@@ -211,7 +211,7 @@ export function FeatureShowcase() {
 
   const renderChart = (data: any[], type: 'bar' | 'line' | 'pie') => {
     const colors = ['#8884d8', '#82ca9d', '#ffc658', '#ff7300', '#00ff00'];
-    
+
     switch (type) {
       case 'bar':
         return (
@@ -225,7 +225,7 @@ export function FeatureShowcase() {
             </BarChart>
           </ResponsiveContainer>
         );
-      
+
       case 'line':
         return (
           <ResponsiveContainer width="100%" height={200}>
@@ -238,7 +238,7 @@ export function FeatureShowcase() {
             </LineChart>
           </ResponsiveContainer>
         );
-      
+
       case 'pie':
         return (
           <ResponsiveContainer width="100%" height={200}>
@@ -260,7 +260,7 @@ export function FeatureShowcase() {
             </PieChart>
           </ResponsiveContainer>
         );
-      
+
       default:
         return null;
     }
@@ -272,7 +272,7 @@ export function FeatureShowcase() {
       <div className="text-center space-y-4">
         <h2 className="text-3xl font-bold">Live Feature Showcase</h2>
         <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-          Watch BiteBase Intelligence features in action with real-time demonstrations 
+          Watch BiteBase Intelligence features in action with real-time demonstrations
           and interactive examples.
         </p>
       </div>
@@ -280,8 +280,8 @@ export function FeatureShowcase() {
       {/* Demo Selection */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {showcaseDemos.map((demo) => (
-          <Card 
-            key={demo.id} 
+          <Card
+            key={demo.id}
             className={`cursor-pointer transition-all hover:shadow-lg ${
               activeDemo === demo.id ? 'ring-2 ring-primary-500' : ''
             }`}
@@ -326,8 +326,8 @@ export function FeatureShowcase() {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <Button 
-                onClick={handlePlay} 
+              <Button
+                onClick={handlePlay}
                 disabled={isPlaying}
                 className="flex items-center gap-2"
               >
@@ -361,7 +361,7 @@ export function FeatureShowcase() {
           <h3 className="text-lg font-semibold">Demo Steps</h3>
           <div className="space-y-3">
             {currentDemo?.steps.map((step, index) => (
-              <Card 
+              <Card
                 key={index}
                 className={`transition-all ${
                   index === currentStep && isPlaying
@@ -393,4 +393,180 @@ export function FeatureShowcase() {
                       <p className="text-sm text-muted-foreground">{step.description}</p>
                       {index === currentStep && isPlaying && (
                         <div className="mt-2 flex items-center gap-2 text-sm text-primary-600">
-                          <div className="w-2 h-2 bg-primary-600 rounded-full animate-pulse"></div>\n                          Processing...\n                        </div>\n                      )}\n                    </div>\n                  </div>\n                </CardContent>\n              </Card>\n            ))}\n          </div>\n        </div>\n\n        {/* Visualization Area */}\n        <div className=\"lg:col-span-2 space-y-4\">\n          <Card>\n            <CardHeader>\n              <CardTitle className=\"flex items-center gap-2\">\n                <Target className=\"w-5 h-5\" />\n                Current Step: {currentStepData?.title}\n              </CardTitle>\n              <CardDescription>{currentStepData?.description}</CardDescription>\n            </CardHeader>\n            <CardContent>\n              {currentStepData?.data && currentStepData?.chartType ? (\n                <div className=\"space-y-4\">\n                  <div className=\"text-center\">\n                    <Badge variant=\"outline\">Live Visualization</Badge>\n                  </div>\n                  {renderChart(currentStepData.data, currentStepData.chartType)}\n                </div>\n              ) : (\n                <div className=\"h-48 flex items-center justify-center border-2 border-dashed border-gray-300 rounded-lg\">\n                  <div className=\"text-center space-y-2\">\n                    {isPlaying && index === currentStep ? (\n                      <>\n                        <div className=\"w-8 h-8 border-2 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto\"></div>\n                        <p className=\"text-sm text-muted-foreground\">Processing step...</p>\n                      </>\n                    ) : (\n                      <>\n                        <Zap className=\"w-8 h-8 text-muted-foreground mx-auto\" />\n                        <p className=\"text-sm text-muted-foreground\">Visualization will appear here</p>\n                      </>\n                    )}\n                  </div>\n                </div>\n              )}\n            </CardContent>\n          </Card>\n\n          {/* Real-time Metrics */}\n          <div className=\"grid grid-cols-2 md:grid-cols-4 gap-4\">\n            <Card>\n              <CardContent className=\"p-4 text-center\">\n                <div className=\"text-2xl font-bold text-blue-600\">2.3s</div>\n                <div className=\"text-sm text-muted-foreground\">Processing Time</div>\n              </CardContent>\n            </Card>\n            <Card>\n              <CardContent className=\"p-4 text-center\">\n                <div className=\"text-2xl font-bold text-green-600\">98%</div>\n                <div className=\"text-sm text-muted-foreground\">Accuracy</div>\n              </CardContent>\n            </Card>\n            <Card>\n              <CardContent className=\"p-4 text-center\">\n                <div className=\"text-2xl font-bold text-purple-600\">15K</div>\n                <div className=\"text-sm text-muted-foreground\">Data Points</div>\n              </CardContent>\n            </Card>\n            <Card>\n              <CardContent className=\"p-4 text-center\">\n                <div className=\"text-2xl font-bold text-orange-600\">Live</div>\n                <div className=\"text-sm text-muted-foreground\">Status</div>\n              </CardContent>\n            </Card>\n          </div>\n        </div>\n      </div>\n\n      {/* Performance Metrics */}\n      <Card>\n        <CardHeader>\n          <CardTitle className=\"flex items-center gap-2\">\n            <TrendingUp className=\"w-5 h-5\" />\n            Demo Performance Metrics\n          </CardTitle>\n          <CardDescription>\n            Real-time performance indicators for the current demonstration\n          </CardDescription>\n        </CardHeader>\n        <CardContent>\n          <div className=\"grid grid-cols-1 md:grid-cols-3 gap-6\">\n            <div className=\"space-y-4\">\n              <h4 className=\"font-medium\">Processing Speed</h4>\n              <div className=\"space-y-2\">\n                <div className=\"flex justify-between text-sm\">\n                  <span>Query Analysis</span>\n                  <span>0.8s</span>\n                </div>\n                <div className=\"w-full bg-gray-200 rounded-full h-2\">\n                  <div className=\"bg-blue-600 h-2 rounded-full\" style={{ width: '85%' }}></div>\n                </div>\n              </div>\n              <div className=\"space-y-2\">\n                <div className=\"flex justify-between text-sm\">\n                  <span>Data Retrieval</span>\n                  <span>1.2s</span>\n                </div>\n                <div className=\"w-full bg-gray-200 rounded-full h-2\">\n                  <div className=\"bg-green-600 h-2 rounded-full\" style={{ width: '92%' }}></div>\n                </div>\n              </div>\n              <div className=\"space-y-2\">\n                <div className=\"flex justify-between text-sm\">\n                  <span>Visualization</span>\n                  <span>0.3s</span>\n                </div>\n                <div className=\"w-full bg-gray-200 rounded-full h-2\">\n                  <div className=\"bg-purple-600 h-2 rounded-full\" style={{ width: '95%' }}></div>\n                </div>\n              </div>\n            </div>\n            \n            <div className=\"space-y-4\">\n              <h4 className=\"font-medium\">Data Quality</h4>\n              <div className=\"grid grid-cols-2 gap-4\">\n                <div className=\"text-center p-3 bg-green-50 rounded-lg\">\n                  <div className=\"text-lg font-bold text-green-600\">99.2%</div>\n                  <div className=\"text-xs text-muted-foreground\">Accuracy</div>\n                </div>\n                <div className=\"text-center p-3 bg-blue-50 rounded-lg\">\n                  <div className=\"text-lg font-bold text-blue-600\">15.2K</div>\n                  <div className=\"text-xs text-muted-foreground\">Records</div>\n                </div>\n                <div className=\"text-center p-3 bg-purple-50 rounded-lg\">\n                  <div className=\"text-lg font-bold text-purple-600\">0.1%</div>\n                  <div className=\"text-xs text-muted-foreground\">Error Rate</div>\n                </div>\n                <div className=\"text-center p-3 bg-orange-50 rounded-lg\">\n                  <div className=\"text-lg font-bold text-orange-600\">Real-time</div>\n                  <div className=\"text-xs text-muted-foreground\">Updates</div>\n                </div>\n              </div>\n            </div>\n            \n            <div className=\"space-y-4\">\n              <h4 className=\"font-medium\">User Experience</h4>\n              <div className=\"space-y-3\">\n                <div className=\"flex items-center justify-between\">\n                  <span className=\"text-sm\">Response Time</span>\n                  <Badge variant=\"outline\" className=\"bg-green-50 text-green-700\">\n                    Excellent\n                  </Badge>\n                </div>\n                <div className=\"flex items-center justify-between\">\n                  <span className=\"text-sm\">Visualization Quality</span>\n                  <div className=\"flex items-center gap-1\">\n                    {[1, 2, 3, 4, 5].map((star) => (\n                      <Star key={star} className=\"w-3 h-3 fill-yellow-400 text-yellow-400\" />\n                    ))}\n                  </div>\n                </div>\n                <div className=\"flex items-center justify-between\">\n                  <span className=\"text-sm\">Interactivity</span>\n                  <Badge variant=\"outline\" className=\"bg-blue-50 text-blue-700\">\n                    High\n                  </Badge>\n                </div>\n              </div>\n            </div>\n          </div>\n        </CardContent>\n      </Card>\n    </div>\n  );\n}"
+                          <div className="w-2 h-2 bg-primary-600 rounded-full animate-pulse"></div>
+                          Processing...
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+
+        {/* Visualization Area */}
+        <div className="lg:col-span-2 space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Target className="w-5 h-5" />
+                Current Step: {currentStepData?.title}
+              </CardTitle>
+              <CardDescription>{currentStepData?.description}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {currentStepData?.data && currentStepData?.chartType ? (
+                <div className="space-y-4">
+                  <div className="text-center">
+                    <Badge variant="outline">Live Visualization</Badge>
+                  </div>
+                  {renderChart(currentStepData.data, currentStepData.chartType)}
+                </div>
+              ) : (
+                <div className="h-48 flex items-center justify-center border-2 border-dashed border-gray-300 rounded-lg">
+                  <div className="text-center space-y-2">
+                    {isPlaying && currentStep >= 0 ? (
+                      <>
+                        <div className="w-8 h-8 border-2 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+                        <p className="text-sm text-muted-foreground">Processing step...</p>
+                      </>
+                    ) : (
+                      <>
+                        <Zap className="w-8 h-8 text-muted-foreground mx-auto" />
+                        <p className="text-sm text-muted-foreground">Visualization will appear here</p>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Real-time Metrics */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Card>
+              <CardContent className="p-4 text-center">
+                <div className="text-2xl font-bold text-blue-600">2.3s</div>
+                <div className="text-sm text-muted-foreground">Processing Time</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4 text-center">
+                <div className="text-2xl font-bold text-green-600">98%</div>
+                <div className="text-sm text-muted-foreground">Accuracy</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4 text-center">
+                <div className="text-2xl font-bold text-purple-600">15K</div>
+                <div className="text-sm text-muted-foreground">Data Points</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4 text-center">
+                <div className="text-2xl font-bold text-orange-600">Live</div>
+                <div className="text-sm text-muted-foreground">Status</div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </div>
+
+      {/* Performance Metrics */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <TrendingUp className="w-5 h-5" />
+            Demo Performance Metrics
+          </CardTitle>
+          <CardDescription>
+            Real-time performance indicators for the current demonstration
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="space-y-4">
+              <h4 className="font-medium">Processing Speed</h4>
+              <div className="space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span>Query Analysis</span>
+                  <span>0.8s</span>
+                </div>
+                <div className="w-full bg-gray-200 rounded-full h-2">
+                  <div className="bg-blue-600 h-2 rounded-full" style={{ width: '85%' }}></div>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span>Data Retrieval</span>
+                  <span>1.2s</span>
+                </div>
+                <div className="w-full bg-gray-200 rounded-full h-2">
+                  <div className="bg-green-600 h-2 rounded-full" style={{ width: '92%' }}></div>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span>Visualization</span>
+                  <span>0.3s</span>
+                </div>
+                <div className="w-full bg-gray-200 rounded-full h-2">
+                  <div className="bg-purple-600 h-2 rounded-full" style={{ width: '95%' }}></div>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <h4 className="font-medium">Data Quality</h4>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="text-center p-3 bg-green-50 rounded-lg">
+                  <div className="text-lg font-bold text-green-600">99.2%</div>
+                  <div className="text-xs text-muted-foreground">Accuracy</div>
+                </div>
+                <div className="text-center p-3 bg-blue-50 rounded-lg">
+                  <div className="text-lg font-bold text-blue-600">15.2K</div>
+                  <div className="text-xs text-muted-foreground">Records</div>
+                </div>
+                <div className="text-center p-3 bg-purple-50 rounded-lg">
+                  <div className="text-lg font-bold text-purple-600">0.1%</div>
+                  <div className="text-xs text-muted-foreground">Error Rate</div>
+                </div>
+                <div className="text-center p-3 bg-orange-50 rounded-lg">
+                  <div className="text-lg font-bold text-orange-600">Real-time</div>
+                  <div className="text-xs text-muted-foreground">Updates</div>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <h4 className="font-medium">User Experience</h4>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm">Response Time</span>
+                  <Badge variant="outline" className="bg-green-50 text-green-700">
+                    Excellent
+                  </Badge>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm">Visualization Quality</span>
+                  <div className="flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star key={star} className="w-3 h-3 fill-yellow-400 text-yellow-400" />
+                    ))}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm">Interactivity</span>
+                  <Badge variant="outline" className="bg-blue-50 text-blue-700">
+                    High
+                  </Badge>
+                </div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

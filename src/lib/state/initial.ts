@@ -1,1 +1,426 @@
-import { BiteBaseState, ChatState, LabState, NotebookState, AppState } from './types';\n\n// Create initial chat state\nfunction createInitialChatState(): ChatState {\n  return {\n    messages: [],\n    isLoading: false,\n    error: null,\n    currentModel: 'bitebase-ai',\n    settings: {\n      temperature: 0.7,\n      maxTokens: 2000,\n      streamingEnabled: true\n    }\n  };\n}\n\n// Create initial lab state\nfunction createInitialLabState(): LabState {\n  return {\n    activeDataset: null,\n    datasets: [],\n    tables: [],\n    workflows: [],\n    activeView: 'data',\n    selectedRows: [],\n    filters: [],\n    sortConfig: null\n  };\n}\n\n// Create initial notebook state\nfunction createInitialNotebookState(): NotebookState {\n  return {\n    reports: [],\n    activeReport: null,\n    charts: [],\n    activeChart: null,\n    analytics: {\n      framework: '4ps',\n      metrics: [],\n      kpis: [],\n      benchmarks: []\n    },\n    templates: [\n      {\n        id: 'revenue-analysis',\n        name: 'Revenue Analysis',\n        description: 'Comprehensive revenue analysis for Bangkok F&B businesses',\n        category: 'revenue',\n        sections: [\n          {\n            type: 'text',\n            title: 'Executive Summary',\n            content: '',\n            position: { x: 0, y: 0, width: 12, height: 2 },\n            config: {}\n          },\n          {\n            type: 'chart',\n            title: 'Monthly Revenue Trend',\n            content: null,\n            position: { x: 0, y: 2, width: 6, height: 4 },\n            config: {\n              chartType: 'line',\n              dataSource: 'transactions',\n              xAxis: 'date',\n              yAxis: 'revenue'\n            }\n          },\n          {\n            type: 'metric',\n            title: 'Key Metrics',\n            content: null,\n            position: { x: 6, y: 2, width: 6, height: 4 },\n            config: {\n              metrics: ['total_revenue', 'avg_order_value', 'order_count']\n            }\n          }\n        ],\n        defaultFilters: [\n          {\n            id: 'date-range',\n            column: 'date',\n            operator: 'between',\n            value: ['2024-01-01', '2024-12-31'],\n            enabled: true\n          }\n        ],\n        tags: ['revenue', 'analysis', 'monthly']\n      },\n      {\n        id: 'menu-performance',\n        name: 'Menu Performance',\n        description: 'Analysis of menu item performance and profitability',\n        category: 'menu',\n        sections: [\n          {\n            type: 'chart',\n            title: 'Top Performing Items',\n            content: null,\n            position: { x: 0, y: 0, width: 8, height: 4 },\n            config: {\n              chartType: 'bar',\n              dataSource: 'menu_items',\n              xAxis: 'item_name',\n              yAxis: 'total_sales'\n            }\n          },\n          {\n            type: 'table',\n            title: 'Menu Item Details',\n            content: null,\n            position: { x: 8, y: 0, width: 4, height: 4 },\n            config: {\n              dataSource: 'menu_items',\n              columns: ['name', 'price', 'cost', 'margin', 'orders']\n            }\n          }\n        ],\n        defaultFilters: [],\n        tags: ['menu', 'performance', 'profitability']\n      },\n      {\n        id: 'customer-analysis',\n        name: 'Customer Analysis',\n        description: 'Customer behavior and segmentation analysis',\n        category: 'customer',\n        sections: [\n          {\n            type: 'chart',\n            title: 'Customer Segments',\n            content: null,\n            position: { x: 0, y: 0, width: 6, height: 4 },\n            config: {\n              chartType: 'pie',\n              dataSource: 'customers',\n              field: 'segment'\n            }\n          },\n          {\n            type: 'chart',\n            title: 'Order Frequency',\n            content: null,\n            position: { x: 6, y: 0, width: 6, height: 4 },\n            config: {\n              chartType: 'bar',\n              dataSource: 'customers',\n              xAxis: 'frequency_bucket',\n              yAxis: 'customer_count'\n            }\n          }\n        ],\n        defaultFilters: [],\n        tags: ['customer', 'segmentation', 'behavior']\n      },\n      {\n        id: 'location-analysis',\n        name: 'Location Analysis',\n        description: 'Geographic performance analysis across Bangkok districts',\n        category: 'location',\n        sections: [\n          {\n            type: 'chart',\n            title: 'Revenue by District',\n            content: null,\n            position: { x: 0, y: 0, width: 8, height: 6 },\n            config: {\n              chartType: 'heatmap',\n              dataSource: 'locations',\n              xAxis: 'district',\n              yAxis: 'revenue'\n            }\n          },\n          {\n            type: 'metric',\n            title: 'Location KPIs',\n            content: null,\n            position: { x: 8, y: 0, width: 4, height: 6 },\n            config: {\n              metrics: ['top_district', 'avg_revenue_per_location', 'coverage_area']\n            }\n          }\n        ],\n        defaultFilters: [],\n        tags: ['location', 'geographic', 'district']\n      }\n    ]\n  };\n}\n\n// Create initial app state\nfunction createInitialAppState(): AppState {\n  return {\n    user: null,\n    ui: {\n      mode: 'lab',\n      chatSidebarOpen: true,\n      sidebarCollapsed: false,\n      activeWorkspace: null,\n      loading: false,\n      notifications: [],\n      modals: []\n    },\n    settings: {\n      apiEndpoint: '/api',\n      wsEndpoint: '/ws',\n      maxChatHistory: 100,\n      autoSave: true,\n      autoSaveInterval: 5000,\n      dataRetention: 30, // days\n      performance: {\n        virtualScrolling: true,\n        chartAnimations: true,\n        realtimeUpdates: true\n      }\n    }\n  };\n}\n\n// Create complete initial state\nexport function createInitialState(): BiteBaseState {\n  const now = new Date();\n  \n  return {\n    chat: createInitialChatState(),\n    lab: createInitialLabState(),\n    notebook: createInitialNotebookState(),\n    app: createInitialAppState(),\n    version: '1.0.0',\n    lastUpdated: now,\n    sessionId: `session_${now.getTime()}_${Math.random().toString(36).substr(2, 9)}`\n  };\n}\n\n// Create state with sample data for development\nexport function createSampleState(): BiteBaseState {\n  const initialState = createInitialState();\n  \n  // Add sample datasets\n  initialState.lab.datasets = [\n    {\n      id: 'bangkok-restaurants',\n      name: 'Bangkok Restaurants',\n      description: 'Comprehensive dataset of restaurants across Bangkok districts',\n      source: 'api',\n      rowCount: 1250,\n      columnCount: 15,\n      lastUpdated: new Date('2024-01-15'),\n      schema: {\n        columns: [\n          { id: 'id', name: 'Restaurant ID', type: 'string', nullable: false, unique: true },\n          { id: 'name', name: 'Restaurant Name', type: 'string', nullable: false, unique: false },\n          { id: 'cuisine', name: 'Cuisine Type', type: 'string', nullable: false, unique: false },\n          { id: 'district', name: 'District', type: 'string', nullable: false, unique: false },\n          { id: 'rating', name: 'Rating', type: 'number', nullable: true, unique: false, format: '0.0' },\n          { id: 'price_range', name: 'Price Range', type: 'string', nullable: false, unique: false },\n          { id: 'delivery_fee', name: 'Delivery Fee', type: 'currency', nullable: true, unique: false, format: 'THB' }\n        ],\n        primaryKey: 'id',\n        indexes: ['district', 'cuisine', 'rating'],\n        relationships: []\n      },\n      metadata: {\n        source_url: 'https://api.bitebase.com/restaurants',\n        last_sync: '2024-01-15T10:30:00Z',\n        quality_score: 0.95\n      }\n    },\n    {\n      id: 'menu-items',\n      name: 'Menu Items',\n      description: 'Menu items with pricing and performance data',\n      source: 'scraping',\n      rowCount: 8500,\n      columnCount: 12,\n      lastUpdated: new Date('2024-01-14'),\n      schema: {\n        columns: [\n          { id: 'id', name: 'Item ID', type: 'string', nullable: false, unique: true },\n          { id: 'restaurant_id', name: 'Restaurant ID', type: 'string', nullable: false, unique: false },\n          { id: 'name', name: 'Item Name', type: 'string', nullable: false, unique: false },\n          { id: 'price', name: 'Price', type: 'currency', nullable: false, unique: false, format: 'THB' },\n          { id: 'category', name: 'Category', type: 'string', nullable: false, unique: false },\n          { id: 'orders_count', name: 'Total Orders', type: 'number', nullable: false, unique: false }\n        ],\n        primaryKey: 'id',\n        indexes: ['restaurant_id', 'category', 'price'],\n        relationships: [\n          {\n            type: 'many-to-one',\n            fromColumn: 'restaurant_id',\n            toTable: 'bangkok-restaurants',\n            toColumn: 'id'\n          }\n        ]\n      },\n      metadata: {\n        scraping_source: 'multiple_platforms',\n        confidence_score: 0.88\n      }\n    }\n  ];\n  \n  // Add sample reports\n  initialState.notebook.reports = [\n    {\n      id: 'monthly-revenue-report',\n      name: 'January 2024 Revenue Report',\n      description: 'Monthly revenue analysis for Bangkok F&B sector',\n      sections: [],\n      layout: {\n        type: 'grid',\n        columns: 12,\n        gap: 16,\n        padding: 24\n      },\n      filters: [\n        {\n          id: 'date-filter',\n          column: 'date',\n          operator: 'between',\n          value: ['2024-01-01', '2024-01-31'],\n          enabled: true\n        }\n      ],\n      dateRange: {\n        start: new Date('2024-01-01'),\n        end: new Date('2024-01-31'),\n        preset: 'thisMonth'\n      },\n      lastUpdated: new Date('2024-01-15'),\n      isPublic: false,\n      tags: ['revenue', 'monthly', 'analysis']\n    }\n  ];\n  \n  // Add sample charts\n  initialState.notebook.charts = [\n    {\n      id: 'revenue-trend-chart',\n      name: 'Revenue Trend',\n      type: 'line',\n      dataSource: 'transactions',\n      config: {\n        xAxis: {\n          field: 'date',\n          label: 'Date',\n          type: 'time'\n        },\n        yAxis: {\n          field: 'revenue',\n          label: 'Revenue (THB)',\n          type: 'value',\n          format: 'currency'\n        },\n        series: [\n          {\n            field: 'revenue',\n            name: 'Daily Revenue',\n            color: '#3b82f6',\n            aggregation: 'sum'\n          }\n        ],\n        colors: ['#3b82f6', '#ef4444', '#10b981', '#f59e0b'],\n        legend: {\n          show: true,\n          position: 'top'\n        },\n        tooltip: {\n          show: true,\n          format: 'currency'\n        },\n        responsive: true\n      },\n      data: [],\n      lastUpdated: new Date('2024-01-15')\n    }\n  ];\n  \n  // Set active items\n  initialState.lab.activeDataset = 'bangkok-restaurants';\n  initialState.notebook.activeReport = 'monthly-revenue-report';\n  \n  return initialState;\n}\n\n// Create state for testing\nexport function createTestState(): BiteBaseState {\n  const state = createInitialState();\n  \n  // Add test data that's minimal but valid\n  state.chat.messages = [\n    {\n      id: 'test-message-1',\n      content: 'Hello, this is a test message',\n      role: 'user',\n      timestamp: new Date(),\n      user: {\n        id: 'test-user',\n        name: 'Test User'\n      }\n    }\n  ];\n  \n  return state;\n}\n\n// Utility functions for state creation\nexport function createStateWithUser(user: any): BiteBaseState {\n  const state = createInitialState();\n  state.app.user = user;\n  return state;\n}\n\nexport function createStateWithMode(mode: 'lab' | 'notebook'): BiteBaseState {\n  const state = createInitialState();\n  state.app.ui.mode = mode;\n  return state;\n}\n\nexport function createStateWithChatSidebar(open: boolean): BiteBaseState {\n  const state = createInitialState();\n  state.app.ui.chatSidebarOpen = open;\n  return state;\n}"
+import { BiteBaseState, ChatState, LabState, NotebookState, AppState } from './types';
+
+// Create initial chat state
+function createInitialChatState(): ChatState {
+  return {
+    messages: [],
+    isLoading: false,
+    error: null,
+    currentModel: 'bitebase-ai',
+    settings: {
+      temperature: 0.7,
+      maxTokens: 2000,
+      streamingEnabled: true
+    }
+  };
+}
+
+// Create initial lab state
+function createInitialLabState(): LabState {
+  return {
+    activeDataset: null,
+    datasets: [],
+    tables: [],
+    workflows: [],
+    activeView: 'data',
+    selectedRows: [],
+    filters: [],
+    sortConfig: null
+  };
+}
+
+// Create initial notebook state
+function createInitialNotebookState(): NotebookState {
+  return {
+    reports: [],
+    activeReport: null,
+    charts: [],
+    activeChart: null,
+    analytics: {
+      framework: '4ps',
+      metrics: [],
+      kpis: [],
+      benchmarks: []
+    },
+    templates: [
+      {
+        id: 'revenue-analysis',
+        name: 'Revenue Analysis',
+        description: 'Comprehensive revenue analysis for Bangkok F&B businesses',
+        category: 'revenue',
+        sections: [
+          {
+            type: 'text',
+            title: 'Executive Summary',
+            content: '',
+            position: { x: 0, y: 0, width: 12, height: 2 },
+            config: {}
+          },
+          {
+            type: 'chart',
+            title: 'Monthly Revenue Trend',
+            content: null,
+            position: { x: 0, y: 2, width: 6, height: 4 },
+            config: {
+              chartType: 'line',
+              dataSource: 'transactions',
+              xAxis: 'date',
+              yAxis: 'revenue'
+            }
+          },
+          {
+            type: 'metric',
+            title: 'Key Metrics',
+            content: null,
+            position: { x: 6, y: 2, width: 6, height: 4 },
+            config: {
+              metrics: ['total_revenue', 'avg_order_value', 'order_count']
+            }
+          }
+        ],
+        defaultFilters: [
+          {
+            id: 'date-range',
+            column: 'date',
+            operator: 'between',
+            value: ['2024-01-01', '2024-12-31'],
+            enabled: true
+          }
+        ],
+        tags: ['revenue', 'analysis', 'monthly']
+      },
+      {
+        id: 'menu-performance',
+        name: 'Menu Performance',
+        description: 'Analysis of menu item performance and profitability',
+        category: 'menu',
+        sections: [
+          {
+            type: 'chart',
+            title: 'Top Performing Items',
+            content: null,
+            position: { x: 0, y: 0, width: 8, height: 4 },
+            config: {
+              chartType: 'bar',
+              dataSource: 'menu_items',
+              xAxis: 'item_name',
+              yAxis: 'total_sales'
+            }
+          },
+          {
+            type: 'table',
+            title: 'Menu Item Details',
+            content: null,
+            position: { x: 8, y: 0, width: 4, height: 4 },
+            config: {
+              dataSource: 'menu_items',
+              columns: ['name', 'price', 'cost', 'margin', 'orders']
+            }
+          }
+        ],
+        defaultFilters: [],
+        tags: ['menu', 'performance', 'profitability']
+      },
+      {
+        id: 'customer-analysis',
+        name: 'Customer Analysis',
+        description: 'Customer behavior and segmentation analysis',
+        category: 'customer',
+        sections: [
+          {
+            type: 'chart',
+            title: 'Customer Segments',
+            content: null,
+            position: { x: 0, y: 0, width: 6, height: 4 },
+            config: {
+              chartType: 'pie',
+              dataSource: 'customers',
+              field: 'segment'
+            }
+          },
+          {
+            type: 'chart',
+            title: 'Order Frequency',
+            content: null,
+            position: { x: 6, y: 0, width: 6, height: 4 },
+            config: {
+              chartType: 'bar',
+              dataSource: 'customers',
+              xAxis: 'frequency_bucket',
+              yAxis: 'customer_count'
+            }
+          }
+        ],
+        defaultFilters: [],
+        tags: ['customer', 'segmentation', 'behavior']
+      },
+      {
+        id: 'location-analysis',
+        name: 'Location Analysis',
+        description: 'Geographic performance analysis across Bangkok districts',
+        category: 'location',
+        sections: [
+          {
+            type: 'chart',
+            title: 'Revenue by District',
+            content: null,
+            position: { x: 0, y: 0, width: 8, height: 6 },
+            config: {
+              chartType: 'heatmap',
+              dataSource: 'locations',
+              xAxis: 'district',
+              yAxis: 'revenue'
+            }
+          },
+          {
+            type: 'metric',
+            title: 'Location KPIs',
+            content: null,
+            position: { x: 8, y: 0, width: 4, height: 6 },
+            config: {
+              metrics: ['top_district', 'avg_revenue_per_location', 'coverage_area']
+            }
+          }
+        ],
+        defaultFilters: [],
+        tags: ['location', 'geographic', 'district']
+      }
+    ]
+  };
+}
+
+// Create initial app state
+function createInitialAppState(): AppState {
+  return {
+    user: null,
+    ui: {
+      mode: 'lab',
+      chatSidebarOpen: true,
+      sidebarCollapsed: false,
+      activeWorkspace: null,
+      loading: false,
+      notifications: [],
+      modals: []
+    },
+    settings: {
+      apiEndpoint: '/api',
+      wsEndpoint: '/ws',
+      maxChatHistory: 100,
+      autoSave: true,
+      autoSaveInterval: 5000,
+      dataRetention: 30, // days
+      performance: {
+        virtualScrolling: true,
+        chartAnimations: true,
+        realtimeUpdates: true
+      }
+    }
+  };
+}
+
+// Create complete initial state
+export function createInitialState(): BiteBaseState {
+  const now = new Date();
+  
+  return {
+    chat: createInitialChatState(),
+    lab: createInitialLabState(),
+    notebook: createInitialNotebookState(),
+    app: createInitialAppState(),
+    version: '1.0.0',
+    lastUpdated: now,
+    sessionId: `session_${now.getTime()}_${Math.random().toString(36).substr(2, 9)}`
+  };
+}
+
+// Create state with sample data for development
+export function createSampleState(): BiteBaseState {
+  const initialState = createInitialState();
+  
+  // Add sample datasets
+  initialState.lab.datasets = [
+    {
+      id: 'bangkok-restaurants',
+      name: 'Bangkok Restaurants',
+      description: 'Comprehensive dataset of restaurants across Bangkok districts',
+      source: 'api',
+      rowCount: 1250,
+      columnCount: 15,
+      lastUpdated: new Date('2024-01-15'),
+      schema: {
+        columns: [
+          { id: 'id', name: 'Restaurant ID', type: 'string', nullable: false, unique: true },
+          { id: 'name', name: 'Restaurant Name', type: 'string', nullable: false, unique: false },
+          { id: 'cuisine', name: 'Cuisine Type', type: 'string', nullable: false, unique: false },
+          { id: 'district', name: 'District', type: 'string', nullable: false, unique: false },
+          { id: 'rating', name: 'Rating', type: 'number', nullable: true, unique: false, format: '0.0' },
+          { id: 'price_range', name: 'Price Range', type: 'string', nullable: false, unique: false },
+          { id: 'delivery_fee', name: 'Delivery Fee', type: 'currency', nullable: true, unique: false, format: 'THB' }
+        ],
+        primaryKey: 'id',
+        indexes: ['district', 'cuisine', 'rating'],
+        relationships: []
+      },
+      metadata: {
+        source_url: 'https://api.bitebase.com/restaurants',
+        last_sync: '2024-01-15T10:30:00Z',
+        quality_score: 0.95
+      }
+    },
+    {
+      id: 'menu-items',
+      name: 'Menu Items',
+      description: 'Menu items with pricing and performance data',
+      source: 'scraping',
+      rowCount: 8500,
+      columnCount: 12,
+      lastUpdated: new Date('2024-01-14'),
+      schema: {
+        columns: [
+          { id: 'id', name: 'Item ID', type: 'string', nullable: false, unique: true },
+          { id: 'restaurant_id', name: 'Restaurant ID', type: 'string', nullable: false, unique: false },
+          { id: 'name', name: 'Item Name', type: 'string', nullable: false, unique: false },
+          { id: 'price', name: 'Price', type: 'currency', nullable: false, unique: false, format: 'THB' },
+          { id: 'category', name: 'Category', type: 'string', nullable: false, unique: false },
+          { id: 'orders_count', name: 'Total Orders', type: 'number', nullable: false, unique: false }
+        ],
+        primaryKey: 'id',
+        indexes: ['restaurant_id', 'category', 'price'],
+        relationships: [
+          {
+            type: 'many-to-one',
+            fromColumn: 'restaurant_id',
+            toTable: 'bangkok-restaurants',
+            toColumn: 'id'
+          }
+        ]
+      },
+      metadata: {
+        scraping_source: 'multiple_platforms',
+        confidence_score: 0.88
+      }
+    }
+  ];
+  
+  // Add sample reports
+  initialState.notebook.reports = [
+    {
+      id: 'monthly-revenue-report',
+      name: 'January 2024 Revenue Report',
+      description: 'Monthly revenue analysis for Bangkok F&B sector',
+      sections: [],
+      layout: {
+        type: 'grid',
+        columns: 12,
+        gap: 16,
+        padding: 24
+      },
+      filters: [
+        {
+          id: 'date-filter',
+          column: 'date',
+          operator: 'between',
+          value: ['2024-01-01', '2024-01-31'],
+          enabled: true
+        }
+      ],
+      dateRange: {
+        start: new Date('2024-01-01'),
+        end: new Date('2024-01-31'),
+        preset: 'thisMonth'
+      },
+      lastUpdated: new Date('2024-01-15'),
+      isPublic: false,
+      tags: ['revenue', 'monthly', 'analysis']
+    }
+  ];
+  
+  // Add sample charts
+  initialState.notebook.charts = [
+    {
+      id: 'revenue-trend-chart',
+      name: 'Revenue Trend',
+      type: 'line',
+      dataSource: 'transactions',
+      config: {
+        xAxis: {
+          field: 'date',
+          label: 'Date',
+          type: 'time'
+        },
+        yAxis: {
+          field: 'revenue',
+          label: 'Revenue (THB)',
+          type: 'value',
+          format: 'currency'
+        },
+        series: [
+          {
+            field: 'revenue',
+            name: 'Daily Revenue',
+            color: '#3b82f6',
+            aggregation: 'sum'
+          }
+        ],
+        colors: ['#3b82f6', '#ef4444', '#10b981', '#f59e0b'],
+        legend: {
+          show: true,
+          position: 'top'
+        },
+        tooltip: {
+          show: true,
+          format: 'currency'
+        },
+        responsive: true
+      },
+      data: [],
+      lastUpdated: new Date('2024-01-15')
+    }
+  ];
+  
+  // Set active items
+  initialState.lab.activeDataset = 'bangkok-restaurants';
+  initialState.notebook.activeReport = 'monthly-revenue-report';
+  
+  return initialState;
+}
+
+// Create state for testing
+export function createTestState(): BiteBaseState {
+  const state = createInitialState();
+  
+  // Add test data that's minimal but valid
+  state.chat.messages = [
+    {
+      id: 'test-message-1',
+      content: 'Hello, this is a test message',
+      role: 'user',
+      timestamp: new Date(),
+      user: {
+        id: 'test-user',
+        name: 'Test User'
+      }
+    }
+  ];
+  
+  return state;
+}
+
+// Utility functions for state creation
+export function createStateWithUser(user: any): BiteBaseState {
+  const state = createInitialState();
+  state.app.user = user;
+  return state;
+}
+
+export function createStateWithMode(mode: 'lab' | 'notebook'): BiteBaseState {
+  const state = createInitialState();
+  state.app.ui.mode = mode;
+  return state;
+}
+
+export function createStateWithChatSidebar(open: boolean): BiteBaseState {
+  const state = createInitialState();
+  state.app.ui.chatSidebarOpen = open;
+  return state;
+}

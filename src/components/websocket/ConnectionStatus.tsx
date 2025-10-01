@@ -1,1 +1,217 @@
-import React from 'react';\nimport { cn } from '@/lib/utils';\nimport { Button } from '@/components/ui/button';\nimport { Badge } from '@/components/ui/badge';\nimport { \n  Wifi, \n  WifiOff, \n  Loader2, \n  AlertTriangle, \n  RefreshCw,\n  Users,\n  Clock\n} from 'lucide-react';\nimport { useConnectionStatus, usePresence } from '@/lib/websocket/hooks';\n\ninterface ConnectionStatusProps {\n  className?: string;\n  showDetails?: boolean;\n  showUsers?: boolean;\n}\n\nexport function ConnectionStatus({ \n  className, \n  showDetails = false, \n  showUsers = false \n}: ConnectionStatusProps) {\n  const {\n    connectionStatus,\n    error,\n    stats,\n    reconnectAttempts,\n    getStatusColor,\n    getStatusText,\n    isConnected,\n    isReconnecting\n  } = useConnectionStatus();\n  \n  const { users, userCount } = usePresence();\n\n  const getStatusIcon = () => {\n    switch (connectionStatus) {\n      case 'connected':\n        return <Wifi className=\"w-4 h-4\" />;\n      case 'connecting':\n      case 'reconnecting':\n        return <Loader2 className=\"w-4 h-4 animate-spin\" />;\n      case 'error':\n        return <AlertTriangle className=\"w-4 h-4\" />;\n      case 'disconnected':\n      default:\n        return <WifiOff className=\"w-4 h-4\" />;\n    }\n  };\n\n  const getStatusVariant = () => {\n    switch (connectionStatus) {\n      case 'connected': return 'default';\n      case 'connecting': return 'secondary';\n      case 'reconnecting': return 'outline';\n      case 'error': return 'destructive';\n      case 'disconnected': return 'secondary';\n      default: return 'secondary';\n    }\n  };\n\n  if (!showDetails) {\n    return (\n      <div className={cn(\"flex items-center gap-2\", className)}>\n        <Badge variant={getStatusVariant()} className=\"flex items-center gap-1\">\n          {getStatusIcon()}\n          <span className=\"text-xs\">{getStatusText()}</span>\n        </Badge>\n        \n        {showUsers && isConnected && (\n          <Badge variant=\"outline\" className=\"flex items-center gap-1\">\n            <Users className=\"w-3 h-3\" />\n            <span className=\"text-xs\">{userCount}</span>\n          </Badge>\n        )}\n      </div>\n    );\n  }\n\n  return (\n    <div className={cn(\"space-y-3\", className)}>\n      {/* Main Status */}\n      <div className=\"flex items-center justify-between\">\n        <div className=\"flex items-center gap-2\">\n          <div className={cn(\n            \"w-2 h-2 rounded-full\",\n            getStatusColor() === 'green' && \"bg-green-500\",\n            getStatusColor() === 'yellow' && \"bg-yellow-500\",\n            getStatusColor() === 'orange' && \"bg-orange-500\",\n            getStatusColor() === 'red' && \"bg-red-500\",\n            getStatusColor() === 'gray' && \"bg-gray-400\"\n          )} />\n          <span className=\"text-sm font-medium\">{getStatusText()}</span>\n        </div>\n        \n        {isReconnecting && (\n          <Button variant=\"ghost\" size=\"sm\" className=\"h-6 px-2\">\n            <RefreshCw className=\"w-3 h-3\" />\n          </Button>\n        )}\n      </div>\n\n      {/* Error Message */}\n      {error && (\n        <div className=\"p-2 bg-destructive/10 border border-destructive/20 rounded text-sm text-destructive\">\n          {error}\n        </div>\n      )}\n\n      {/* Connection Details */}\n      {stats && (\n        <div className=\"grid grid-cols-2 gap-2 text-xs text-muted-foreground\">\n          <div className=\"flex items-center gap-1\">\n            <Clock className=\"w-3 h-3\" />\n            <span>Session: {stats.sessionId.split('_')[1]}</span>\n          </div>\n          \n          {reconnectAttempts > 0 && (\n            <div className=\"flex items-center gap-1\">\n              <RefreshCw className=\"w-3 h-3\" />\n              <span>Attempts: {reconnectAttempts}</span>\n            </div>\n          )}\n          \n          {stats.optimisticUpdateCount > 0 && (\n            <div className=\"flex items-center gap-1\">\n              <Loader2 className=\"w-3 h-3\" />\n              <span>Pending: {stats.optimisticUpdateCount}</span>\n            </div>\n          )}\n          \n          {isConnected && (\n            <div className=\"flex items-center gap-1\">\n              <Users className=\"w-3 h-3\" />\n              <span>Users: {stats.presenceUserCount}</span>\n            </div>\n          )}\n        </div>\n      )}\n\n      {/* Active Users */}\n      {showUsers && isConnected && users.length > 0 && (\n        <div className=\"space-y-2\">\n          <div className=\"text-xs font-medium text-muted-foreground\">Active Users</div>\n          <div className=\"space-y-1\">\n            {users.slice(0, 5).map((user) => (\n              <div key={user.userId} className=\"flex items-center gap-2 text-xs\">\n                <div className=\"w-2 h-2 bg-green-500 rounded-full\" />\n                <span>{user.name}</span>\n                {user.cursor && (\n                  <Badge variant=\"outline\" className=\"text-xs px-1 py-0\">\n                    {user.cursor.component || 'Active'}\n                  </Badge>\n                )}\n              </div>\n            ))}\n            {users.length > 5 && (\n              <div className=\"text-xs text-muted-foreground\">\n                +{users.length - 5} more\n              </div>\n            )}\n          </div>\n        </div>\n      )}\n    </div>\n  );\n}\n\n// Compact connection indicator for headers/toolbars\nexport function ConnectionIndicator({ className }: { className?: string }) {\n  const { connectionStatus, isConnected } = useConnectionStatus();\n  const { userCount } = usePresence();\n\n  return (\n    <div className={cn(\"flex items-center gap-1\", className)}>\n      <div className={cn(\n        \"w-2 h-2 rounded-full transition-colors\",\n        isConnected ? \"bg-green-500\" : \"bg-gray-400\"\n      )} />\n      \n      {isConnected && userCount > 0 && (\n        <span className=\"text-xs text-muted-foreground\">\n          {userCount}\n        </span>\n      )}\n    </div>\n  );\n}\n\n// Connection status for mobile/compact views\nexport function MobileConnectionStatus({ className }: { className?: string }) {\n  const { connectionStatus, getStatusText } = useConnectionStatus();\n  const { userCount } = usePresence();\n\n  return (\n    <div className={cn(\"flex items-center gap-2 text-xs\", className)}>\n      <Badge variant=\"outline\" className=\"flex items-center gap-1 px-2 py-1\">\n        <div className={cn(\n          \"w-1.5 h-1.5 rounded-full\",\n          connectionStatus === 'connected' ? \"bg-green-500\" : \"bg-gray-400\"\n        )} />\n        <span>{getStatusText()}</span>\n      </Badge>\n      \n      {connectionStatus === 'connected' && userCount > 0 && (\n        <Badge variant=\"secondary\" className=\"flex items-center gap-1 px-2 py-1\">\n          <Users className=\"w-3 h-3\" />\n          <span>{userCount}</span>\n        </Badge>\n      )}\n    </div>\n  );\n}"
+import React from 'react';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import {
+  Wifi,
+  WifiOff,
+  Loader2,
+  AlertTriangle,
+  RefreshCw,
+  Users,
+  Clock
+} from 'lucide-react';
+import { useConnectionStatus, usePresence } from '@/lib/websocket/hooks';
+
+interface ConnectionStatusProps {
+  className?: string;
+  showDetails?: boolean;
+  showUsers?: boolean;
+}
+
+export function ConnectionStatus({
+  className,
+  showDetails = false,
+  showUsers = false
+}: ConnectionStatusProps) {
+  const {
+    connectionStatus,
+    error,
+    stats,
+    reconnectAttempts,
+    getStatusColor,
+    getStatusText,
+    isConnected,
+    isReconnecting
+  } = useConnectionStatus();
+
+  const { users, userCount } = usePresence();
+
+  const getStatusIcon = () => {
+    switch (connectionStatus) {
+      case 'connected':
+        return <Wifi className="w-4 h-4" />;
+      case 'connecting':
+      case 'reconnecting':
+        return <Loader2 className="w-4 h-4 animate-spin" />;
+      case 'error':
+        return <AlertTriangle className="w-4 h-4" />;
+      case 'disconnected':
+      default:
+        return <WifiOff className="w-4 h-4" />;
+    }
+  };
+
+  const getStatusVariant = () => {
+    switch (connectionStatus) {
+      case 'connected': return 'default';
+      case 'connecting': return 'secondary';
+      case 'reconnecting': return 'outline';
+      case 'error': return 'destructive';
+      case 'disconnected': return 'secondary';
+      default: return 'secondary';
+    }
+  };
+
+  if (!showDetails) {
+    return (
+      <div className={cn("flex items-center gap-2", className)}>
+        <Badge variant={getStatusVariant()} className="flex items-center gap-1">
+          {getStatusIcon()}
+          <span className="text-xs">{getStatusText()}</span>
+        </Badge>
+
+        {showUsers && isConnected && (
+          <Badge variant="outline" className="flex items-center gap-1">
+            <Users className="w-3 h-3" />
+            <span className="text-xs">{userCount}</span>
+          </Badge>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className={cn("space-y-3", className)}>
+      {/* Main Status */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div className={cn(
+            "w-2 h-2 rounded-full",
+            getStatusColor() === 'green' && "bg-green-500",
+            getStatusColor() === 'yellow' && "bg-yellow-500",
+            getStatusColor() === 'orange' && "bg-orange-500",
+            getStatusColor() === 'red' && "bg-red-500",
+            getStatusColor() === 'gray' && "bg-gray-400"
+          )} />
+          <span className="text-sm font-medium">{getStatusText()}</span>
+        </div>
+
+        {isReconnecting && (
+          <Button variant="ghost" size="sm" className="h-6 px-2">
+            <RefreshCw className="w-3 h-3" />
+          </Button>
+        )}
+      </div>
+
+      {/* Error Message */}
+      {error && (
+        <div className="p-2 bg-destructive/10 border border-destructive/20 rounded text-sm text-destructive">
+          {error}
+        </div>
+      )}
+
+      {/* Connection Details */}
+      {stats && (
+        <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+          <div className="flex items-center gap-1">
+            <Clock className="w-3 h-3" />
+            <span>Session: {stats.sessionId.split('_')[1]}</span>
+          </div>
+
+          {reconnectAttempts > 0 && (
+            <div className="flex items-center gap-1">
+              <RefreshCw className="w-3 h-3" />
+              <span>Attempts: {reconnectAttempts}</span>
+            </div>
+          )}
+
+          {stats.optimisticUpdateCount > 0 && (
+            <div className="flex items-center gap-1">
+              <Loader2 className="w-3 h-3" />
+              <span>Pending: {stats.optimisticUpdateCount}</span>
+            </div>
+          )}
+
+          {isConnected && (
+            <div className="flex items-center gap-1">
+              <Users className="w-3 h-3" />
+              <span>Users: {stats.presenceUserCount}</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Active Users */}
+      {showUsers && isConnected && users.length > 0 && (
+        <div className="space-y-2">
+          <div className="text-xs font-medium text-muted-foreground">Active Users</div>
+          <div className="space-y-1">
+            {users.slice(0, 5).map((user) => (
+              <div key={user.userId} className="flex items-center gap-2 text-xs">
+                <div className="w-2 h-2 bg-green-500 rounded-full" />
+                <span>{user.name}</span>
+                {user.cursor && (
+                  <Badge variant="outline" className="text-xs px-1 py-0">
+                    {user.cursor.component || 'Active'}
+                  </Badge>
+                )}
+              </div>
+            ))}
+            {users.length > 5 && (
+              <div className="text-xs text-muted-foreground">
+                +{users.length - 5} more
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Compact connection indicator for headers/toolbars
+export function ConnectionIndicator({ className }: { className?: string }) {
+  const { connectionStatus, isConnected } = useConnectionStatus();
+  const { userCount } = usePresence();
+
+  return (
+    <div className={cn("flex items-center gap-1", className)}>
+      <div className={cn(
+        "w-2 h-2 rounded-full transition-colors",
+        isConnected ? "bg-green-500" : "bg-gray-400"
+      )} />
+
+      {isConnected && userCount > 0 && (
+        <span className="text-xs text-muted-foreground">
+          {userCount}
+        </span>
+      )}
+    </div>
+  );
+}
+
+// Connection status for mobile/compact views
+export function MobileConnectionStatus({ className }: { className?: string }) {
+  const { connectionStatus, getStatusText } = useConnectionStatus();
+  const { userCount } = usePresence();
+
+  return (
+    <div className={cn("flex items-center gap-2 text-xs", className)}>
+      <Badge variant="outline" className="flex items-center gap-1 px-2 py-1">
+        <div className={cn(
+          "w-1.5 h-1.5 rounded-full",
+          connectionStatus === 'connected' ? "bg-green-500" : "bg-gray-400"
+        )} />
+        <span>{getStatusText()}</span>
+      </Badge>
+
+      {connectionStatus === 'connected' && userCount > 0 && (
+        <Badge variant="secondary" className="flex items-center gap-1 px-2 py-1">
+          <Users className="w-3 h-3" />
+          <span>{userCount}</span>
+        </Badge>
+      )}
+    </div>
+  );
+}

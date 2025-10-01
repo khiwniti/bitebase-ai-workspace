@@ -1,1 +1,283 @@
-import React, { useEffect, useState } from 'react';\nimport { cn } from '@/lib/utils';\nimport { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';\nimport { Badge } from '@/components/ui/badge';\nimport { Button } from '@/components/ui/button';\nimport { \n  Users, \n  MousePointer2, \n  Eye, \n  Edit3,\n  MessageCircle,\n  Clock\n} from 'lucide-react';\nimport { usePresence } from '@/lib/websocket/hooks';\nimport { UserPresence as UserPresenceType } from '@/lib/websocket/client';\n\ninterface UserPresenceProps {\n  className?: string;\n  showCursors?: boolean;\n  maxUsers?: number;\n}\n\nexport function UserPresence({ \n  className, \n  showCursors = true, \n  maxUsers = 5 \n}: UserPresenceProps) {\n  const { users, currentUser, userCount } = usePresence();\n  const [visibleUsers, setVisibleUsers] = useState<UserPresenceType[]>([]);\n  const [hiddenCount, setHiddenCount] = useState(0);\n\n  useEffect(() => {\n    const visible = users.slice(0, maxUsers);\n    const hidden = Math.max(0, users.length - maxUsers);\n    \n    setVisibleUsers(visible);\n    setHiddenCount(hidden);\n  }, [users, maxUsers]);\n\n  if (userCount === 0) {\n    return null;\n  }\n\n  return (\n    <div className={cn(\"flex items-center gap-2\", className)}>\n      {/* User Avatars */}\n      <div className=\"flex items-center -space-x-2\">\n        {visibleUsers.map((user) => (\n          <UserAvatar key={user.userId} user={user} />\n        ))}\n        \n        {hiddenCount > 0 && (\n          <div className=\"flex items-center justify-center w-8 h-8 bg-muted border-2 border-background rounded-full text-xs font-medium\">\n            +{hiddenCount}\n          </div>\n        )}\n      </div>\n\n      {/* User Count Badge */}\n      <Badge variant=\"secondary\" className=\"flex items-center gap-1\">\n        <Users className=\"w-3 h-3\" />\n        <span>{userCount}</span>\n      </Badge>\n\n      {/* Cursors */}\n      {showCursors && (\n        <UserCursors users={users} />\n      )}\n    </div>\n  );\n}\n\n// Individual user avatar with presence info\ninterface UserAvatarProps {\n  user: UserPresenceType;\n  size?: 'sm' | 'md' | 'lg';\n  showStatus?: boolean;\n}\n\nexport function UserAvatar({ \n  user, \n  size = 'md', \n  showStatus = true \n}: UserAvatarProps) {\n  const sizeClasses = {\n    sm: 'w-6 h-6',\n    md: 'w-8 h-8',\n    lg: 'w-10 h-10'\n  };\n\n  const getActivityIcon = () => {\n    if (user.cursor?.component) {\n      switch (user.cursor.component) {\n        case 'chat': return <MessageCircle className=\"w-2 h-2\" />;\n        case 'lab': return <Edit3 className=\"w-2 h-2\" />;\n        case 'notebook': return <Eye className=\"w-2 h-2\" />;\n        default: return <MousePointer2 className=\"w-2 h-2\" />;\n      }\n    }\n    return null;\n  };\n\n  const getLastSeenText = () => {\n    const now = new Date();\n    const lastSeen = new Date(user.lastSeen);\n    const diffMs = now.getTime() - lastSeen.getTime();\n    const diffMins = Math.floor(diffMs / 60000);\n    \n    if (diffMins < 1) return 'Just now';\n    if (diffMins < 60) return `${diffMins}m ago`;\n    \n    const diffHours = Math.floor(diffMins / 60);\n    if (diffHours < 24) return `${diffHours}h ago`;\n    \n    const diffDays = Math.floor(diffHours / 24);\n    return `${diffDays}d ago`;\n  };\n\n  return (\n    <div className=\"relative group\">\n      <Avatar className={cn(sizeClasses[size], \"border-2 border-background\")}>\n        <AvatarImage src={user.avatar} alt={user.name} />\n        <AvatarFallback className=\"text-xs\">\n          {user.name.charAt(0).toUpperCase()}\n        </AvatarFallback>\n      </Avatar>\n      \n      {showStatus && (\n        <>\n          {/* Online Status */}\n          <div className=\"absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 border-2 border-background rounded-full\" />\n          \n          {/* Activity Indicator */}\n          {getActivityIcon() && (\n            <div className=\"absolute -top-1 -right-1 w-4 h-4 bg-blue-500 border border-background rounded-full flex items-center justify-center text-white\">\n              {getActivityIcon()}\n            </div>\n          )}\n        </>\n      )}\n      \n      {/* Tooltip */}\n      <div className=\"absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-black text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-50\">\n        <div className=\"font-medium\">{user.name}</div>\n        <div className=\"text-xs opacity-75\">{getLastSeenText()}</div>\n        {user.cursor?.component && (\n          <div className=\"text-xs opacity-75\">In {user.cursor.component}</div>\n        )}\n      </div>\n    </div>\n  );\n}\n\n// User cursors overlay\ninterface UserCursorsProps {\n  users: UserPresenceType[];\n}\n\nexport function UserCursors({ users }: UserCursorsProps) {\n  const activeCursors = users.filter(user => user.cursor && user.cursor.x !== undefined && user.cursor.y !== undefined);\n\n  if (activeCursors.length === 0) {\n    return null;\n  }\n\n  return (\n    <div className=\"fixed inset-0 pointer-events-none z-50\">\n      {activeCursors.map((user) => (\n        <UserCursor key={user.userId} user={user} />\n      ))}\n    </div>\n  );\n}\n\n// Individual user cursor\ninterface UserCursorProps {\n  user: UserPresenceType;\n}\n\nexport function UserCursor({ user }: UserCursorProps) {\n  const [position, setPosition] = useState({ x: 0, y: 0 });\n  const [visible, setVisible] = useState(false);\n\n  useEffect(() => {\n    if (user.cursor && user.cursor.x !== undefined && user.cursor.y !== undefined) {\n      setPosition({ x: user.cursor.x, y: user.cursor.y });\n      setVisible(true);\n      \n      // Hide cursor after inactivity\n      const timer = setTimeout(() => {\n        setVisible(false);\n      }, 5000);\n      \n      return () => clearTimeout(timer);\n    } else {\n      setVisible(false);\n    }\n  }, [user.cursor]);\n\n  if (!visible || !user.cursor) {\n    return null;\n  }\n\n  return (\n    <div \n      className=\"absolute transition-all duration-200 ease-out\"\n      style={{\n        left: position.x,\n        top: position.y,\n        transform: 'translate(-2px, -2px)'\n      }}\n    >\n      {/* Cursor */}\n      <div className=\"relative\">\n        <MousePointer2 \n          className=\"w-5 h-5 text-blue-500 drop-shadow-lg\" \n          style={{ filter: 'drop-shadow(0 0 2px rgba(0,0,0,0.3))' }}\n        />\n        \n        {/* User Label */}\n        <div className=\"absolute top-6 left-2 px-2 py-1 bg-blue-500 text-white text-xs rounded whitespace-nowrap shadow-lg\">\n          {user.name}\n          {user.cursor.component && (\n            <span className=\"ml-1 opacity-75\">• {user.cursor.component}</span>\n          )}\n        </div>\n      </div>\n    </div>\n  );\n}\n\n// Presence panel for detailed view\nexport function PresencePanel({ className }: { className?: string }) {\n  const { users, currentUser, userCount } = usePresence();\n\n  return (\n    <div className={cn(\"space-y-4\", className)}>\n      <div className=\"flex items-center justify-between\">\n        <h3 className=\"text-sm font-medium\">Active Users</h3>\n        <Badge variant=\"secondary\">{userCount}</Badge>\n      </div>\n      \n      {currentUser && (\n        <div className=\"p-3 bg-muted/50 rounded-lg\">\n          <div className=\"flex items-center gap-2\">\n            <UserAvatar user={currentUser} size=\"sm\" showStatus={false} />\n            <div>\n              <div className=\"text-sm font-medium\">{currentUser.name}</div>\n              <div className=\"text-xs text-muted-foreground\">You</div>\n            </div>\n          </div>\n        </div>\n      )}\n      \n      <div className=\"space-y-2\">\n        {users.map((user) => (\n          <div key={user.userId} className=\"flex items-center gap-2 p-2 rounded hover:bg-muted/50\">\n            <UserAvatar user={user} size=\"sm\" />\n            <div className=\"flex-1 min-w-0\">\n              <div className=\"text-sm font-medium truncate\">{user.name}</div>\n              <div className=\"text-xs text-muted-foreground flex items-center gap-1\">\n                <Clock className=\"w-3 h-3\" />\n                {new Date(user.lastSeen).toLocaleTimeString()}\n                {user.cursor?.component && (\n                  <>\n                    <span>•</span>\n                    <span>In {user.cursor.component}</span>\n                  </>\n                )}\n              </div>\n            </div>\n          </div>\n        ))}\n      </div>\n      \n      {users.length === 0 && (\n        <div className=\"text-center py-4 text-sm text-muted-foreground\">\n          No other users online\n        </div>\n      )}\n    </div>\n  );\n}"
+import React, { useEffect, useState } from 'react';
+import { cn } from '@/lib/utils';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Users,
+  MousePointer2,
+  Eye,
+  Edit3,
+  MessageCircle,
+  Clock
+} from 'lucide-react';
+import { usePresence } from '@/lib/websocket/hooks';
+import { UserPresence as UserPresenceType } from '@/lib/websocket/client';
+
+interface UserPresenceProps {
+  className?: string;
+  showCursors?: boolean;
+  maxUsers?: number;
+}
+
+export function UserPresence({
+  className,
+  showCursors = true,
+  maxUsers = 5
+}: UserPresenceProps) {
+  const { users, currentUser, userCount } = usePresence();
+  const [visibleUsers, setVisibleUsers] = useState<UserPresenceType[]>([]);
+  const [hiddenCount, setHiddenCount] = useState(0);
+
+  useEffect(() => {
+    const visible = users.slice(0, maxUsers);
+    const hidden = Math.max(0, users.length - maxUsers);
+
+    setVisibleUsers(visible);
+    setHiddenCount(hidden);
+  }, [users, maxUsers]);
+
+  if (userCount === 0) {
+    return null;
+  }
+
+  return (
+    <div className={cn("flex items-center gap-2", className)}>
+      {/* User Avatars */}
+      <div className="flex items-center -space-x-2">
+        {visibleUsers.map((user) => (
+          <UserAvatar key={user.userId} user={user} />
+        ))}
+
+        {hiddenCount > 0 && (
+          <div className="flex items-center justify-center w-8 h-8 bg-muted border-2 border-background rounded-full text-xs font-medium">
+            +{hiddenCount}
+          </div>
+        )}
+      </div>
+
+      {/* User Count Badge */}
+      <Badge variant="secondary" className="flex items-center gap-1">
+        <Users className="w-3 h-3" />
+        <span>{userCount}</span>
+      </Badge>
+
+      {/* Cursors */}
+      {showCursors && (
+        <UserCursors users={users} />
+      )}
+    </div>
+  );
+}
+
+// Individual user avatar with presence info
+interface UserAvatarProps {
+  user: UserPresenceType;
+  size?: 'sm' | 'md' | 'lg';
+  showStatus?: boolean;
+}
+
+export function UserAvatar({
+  user,
+  size = 'md',
+  showStatus = true
+}: UserAvatarProps) {
+  const sizeClasses = {
+    sm: 'w-6 h-6',
+    md: 'w-8 h-8',
+    lg: 'w-10 h-10'
+  };
+
+  const getActivityIcon = () => {
+    if (user.cursor?.component) {
+      switch (user.cursor.component) {
+        case 'chat': return <MessageCircle className="w-2 h-2" />;
+        case 'lab': return <Edit3 className="w-2 h-2" />;
+        case 'notebook': return <Eye className="w-2 h-2" />;
+        default: return <MousePointer2 className="w-2 h-2" />;
+      }
+    }
+    return null;
+  };
+
+  const getLastSeenText = () => {
+    const now = new Date();
+    const lastSeen = new Date(user.lastSeen);
+    const diffMs = now.getTime() - lastSeen.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+
+    if (diffMins < 1) return 'Just now';
+    if (diffMins < 60) return `${diffMins}m ago`;
+
+    const diffHours = Math.floor(diffMins / 60);
+    if (diffHours < 24) return `${diffHours}h ago`;
+
+    const diffDays = Math.floor(diffHours / 24);
+    return `${diffDays}d ago`;
+  };
+
+  return (
+    <div className="relative group">
+      <Avatar className={cn(sizeClasses[size], "border-2 border-background")}>
+        <AvatarImage src={user.avatar} alt={user.name} />
+        <AvatarFallback className="text-xs">
+          {user.name.charAt(0).toUpperCase()}
+        </AvatarFallback>
+      </Avatar>
+
+      {showStatus && (
+        <>
+          {/* Online Status */}
+          <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 border-2 border-background rounded-full" />
+
+          {/* Activity Indicator */}
+          {getActivityIcon() && (
+            <div className="absolute -top-1 -right-1 w-4 h-4 bg-blue-500 border border-background rounded-full flex items-center justify-center text-white">
+              {getActivityIcon()}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Tooltip */}
+      <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-black text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-50">
+        <div className="font-medium">{user.name}</div>
+        <div className="text-xs opacity-75">{getLastSeenText()}</div>
+        {user.cursor?.component && (
+          <div className="text-xs opacity-75">In {user.cursor.component}</div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// User cursors overlay
+interface UserCursorsProps {
+  users: UserPresenceType[];
+}
+
+export function UserCursors({ users }: UserCursorsProps) {
+  const activeCursors = users.filter(user => user.cursor && user.cursor.x !== undefined && user.cursor.y !== undefined);
+
+  if (activeCursors.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="fixed inset-0 pointer-events-none z-50">
+      {activeCursors.map((user) => (
+        <UserCursor key={user.userId} user={user} />
+      ))}
+    </div>
+  );
+}
+
+// Individual user cursor
+interface UserCursorProps {
+  user: UserPresenceType;
+}
+
+export function UserCursor({ user }: UserCursorProps) {
+  const [position, setPosition] = useState({ x: 0, y: 0 });
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (user.cursor && user.cursor.x !== undefined && user.cursor.y !== undefined) {
+      setPosition({ x: user.cursor.x, y: user.cursor.y });
+      setVisible(true);
+
+      // Hide cursor after inactivity
+      const timer = setTimeout(() => {
+        setVisible(false);
+      }, 5000);
+
+      return () => clearTimeout(timer);
+    } else {
+      setVisible(false);
+    }
+  }, [user.cursor]);
+
+  if (!visible || !user.cursor) {
+    return null;
+  }
+
+  return (
+    <div
+      className="absolute transition-all duration-200 ease-out"
+      style={{
+        left: position.x,
+        top: position.y,
+        transform: 'translate(-2px, -2px)'
+      }}
+    >
+      {/* Cursor */}
+      <div className="relative">
+        <MousePointer2
+          className="w-5 h-5 text-blue-500 drop-shadow-lg"
+          style={{ filter: 'drop-shadow(0 0 2px rgba(0,0,0,0.3))' }}
+        />
+
+        {/* User Label */}
+        <div className="absolute top-6 left-2 px-2 py-1 bg-blue-500 text-white text-xs rounded whitespace-nowrap shadow-lg">
+          {user.name}
+          {user.cursor.component && (
+            <span className="ml-1 opacity-75">• {user.cursor.component}</span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Presence panel for detailed view
+export function PresencePanel({ className }: { className?: string }) {
+  const { users, currentUser, userCount } = usePresence();
+
+  return (
+    <div className={cn("space-y-4", className)}>
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-medium">Active Users</h3>
+        <Badge variant="secondary">{userCount}</Badge>
+      </div>
+
+      {currentUser && (
+        <div className="p-3 bg-muted/50 rounded-lg">
+          <div className="flex items-center gap-2">
+            <UserAvatar user={currentUser} size="sm" showStatus={false} />
+            <div>
+              <div className="text-sm font-medium">{currentUser.name}</div>
+              <div className="text-xs text-muted-foreground">You</div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-2">
+        {users.map((user) => (
+          <div key={user.userId} className="flex items-center gap-2 p-2 rounded hover:bg-muted/50">
+            <UserAvatar user={user} size="sm" />
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-medium truncate">{user.name}</div>
+              <div className="text-xs text-muted-foreground flex items-center gap-1">
+                <Clock className="w-3 h-3" />
+                {new Date(user.lastSeen).toLocaleTimeString()}
+                {user.cursor?.component && (
+                  <>
+                    <span>•</span>
+                    <span>In {user.cursor.component}</span>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {users.length === 0 && (
+        <div className="text-center py-4 text-sm text-muted-foreground">
+          No other users online
+        </div>
+      )}
+    </div>
+  );
+}

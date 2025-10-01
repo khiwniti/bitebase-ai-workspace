@@ -1,1 +1,413 @@
-'use client';\n\nimport { useEffect, useState, useCallback, useRef } from 'react';\nimport { WebSocketClient, WSClientConfig, ConnectionStatus, UserPresence, WSStats } from './client';\nimport { useBiteBaseState } from '../state/context';\nimport { StateAction } from '../state/types';\n\n// Hook for WebSocket connection management\nexport function useWebSocket(config: WSClientConfig) {\n  const [client, setClient] = useState<WebSocketClient | null>(null);\n  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('disconnected');\n  const [error, setError] = useState<string | null>(null);\n  const { synchronizer } = useBiteBaseState();\n  const configRef = useRef(config);\n\n  // Update config ref when config changes\n  useEffect(() => {\n    configRef.current = config;\n  }, [config]);\n\n  // Initialize WebSocket client\n  useEffect(() => {\n    const wsClient = new WebSocketClient(configRef.current);\n    \n    // Set up event listeners\n    const unsubscribe = wsClient.subscribe((event: string, data: any) => {\n      switch (event) {\n        case 'connection_status_changed':\n          setConnectionStatus(data.newStatus);\n          break;\n        case 'error':\n          setError(data.error || 'WebSocket error');\n          break;\n        case 'connected':\n          setError(null);\n          break;\n      }\n    });\n\n    // Connect synchronizer\n    if (synchronizer) {\n      wsClient.setSynchronizer(synchronizer);\n    }\n\n    setClient(wsClient);\n\n    return () => {\n      unsubscribe();\n      wsClient.destroy();\n    };\n  }, [synchronizer]);\n\n  // Connect/disconnect methods\n  const connect = useCallback(async () => {\n    if (client) {\n      try {\n        await client.connect();\n      } catch (err) {\n        setError(err instanceof Error ? err.message : 'Connection failed');\n      }\n    }\n  }, [client]);\n\n  const disconnect = useCallback(() => {\n    if (client) {\n      client.disconnect();\n    }\n  }, [client]);\n\n  // User management\n  const setUser = useCallback((userId: string, name: string, avatar?: string) => {\n    if (client) {\n      client.setUser(userId, name, avatar);\n    }\n  }, [client]);\n\n  return {\n    client,\n    connectionStatus,\n    error,\n    isConnected: connectionStatus === 'connected',\n    connect,\n    disconnect,\n    setUser\n  };\n}\n\n// Hook for real-time state synchronization\nexport function useRealtimeSync() {\n  const { client } = useWebSocket({ url: '/ws' });\n  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'conflict'>('idle');\n  const [lastSync, setLastSync] = useState<Date | null>(null);\n\n  useEffect(() => {\n    if (!client) return;\n\n    const unsubscribe = client.subscribe((event: string, data: any) => {\n      switch (event) {\n        case 'state_updated':\n          setLastSync(new Date());\n          setSyncStatus('idle');\n          break;\n        case 'state_synced':\n          setLastSync(new Date());\n          setSyncStatus('idle');\n          break;\n        case 'state_conflict':\n          setSyncStatus('conflict');\n          break;\n      }\n    });\n\n    return unsubscribe;\n  }, [client]);\n\n  const requestSync = useCallback(() => {\n    if (client) {\n      setSyncStatus('syncing');\n      client.requestStateSync();\n    }\n  }, [client]);\n\n  return {\n    syncStatus,\n    lastSync,\n    requestSync\n  };\n}\n\n// Hook for optimistic updates\nexport function useOptimisticUpdates() {\n  const { client } = useWebSocket({ url: '/ws', enableOptimisticUpdates: true });\n  const [pendingUpdates, setPendingUpdates] = useState<Map<string, StateAction>>(new Map());\n  const [confirmedUpdates, setConfirmedUpdates] = useState<Set<string>>(new Set());\n  const [rejectedUpdates, setRejectedUpdates] = useState<Map<string, string>>(new Map());\n\n  useEffect(() => {\n    if (!client) return;\n\n    const unsubscribe = client.subscribe((event: string, data: any) => {\n      switch (event) {\n        case 'optimistic_confirmed':\n          setPendingUpdates(prev => {\n            const next = new Map(prev);\n            next.delete(data.updateId);\n            return next;\n          });\n          setConfirmedUpdates(prev => new Set(prev).add(data.updateId));\n          break;\n        \n        case 'optimistic_rejected':\n          setPendingUpdates(prev => {\n            const next = new Map(prev);\n            next.delete(data.updateId);\n            return next;\n          });\n          setRejectedUpdates(prev => new Map(prev).set(data.updateId, data.reason));\n          break;\n        \n        case 'optimistic_rollback':\n          setPendingUpdates(prev => {\n            const next = new Map(prev);\n            next.delete(data.updateId);\n            return next;\n          });\n          break;\n      }\n    });\n\n    return unsubscribe;\n  }, [client]);\n\n  const sendOptimisticUpdate = useCallback((action: StateAction) => {\n    if (!client) {\n      throw new Error('WebSocket client not available');\n    }\n\n    const updateId = client.sendOptimisticUpdate(action);\n    setPendingUpdates(prev => new Map(prev).set(updateId, action));\n    \n    return updateId;\n  }, [client]);\n\n  const rollbackUpdate = useCallback((updateId: string) => {\n    if (client) {\n      client.rollbackOptimisticUpdate(updateId);\n    }\n  }, [client]);\n\n  return {\n    sendOptimisticUpdate,\n    rollbackUpdate,\n    pendingUpdates: Array.from(pendingUpdates.entries()),\n    confirmedUpdates: Array.from(confirmedUpdates),\n    rejectedUpdates: Array.from(rejectedUpdates.entries()),\n    hasPendingUpdates: pendingUpdates.size > 0\n  };\n}\n\n// Hook for user presence\nexport function usePresence() {\n  const { client } = useWebSocket({ url: '/ws', enablePresence: true });\n  const [users, setUsers] = useState<UserPresence[]>([]);\n  const [currentUser, setCurrentUser] = useState<UserPresence | null>(null);\n\n  useEffect(() => {\n    if (!client) return;\n\n    const unsubscribe = client.subscribe((event: string, data: any) => {\n      switch (event) {\n        case 'presence_updated':\n          setUsers(prev => {\n            const next = [...prev];\n            const index = next.findIndex(u => u.userId === data.userId);\n            if (index >= 0) {\n              next[index] = data.presence;\n            } else {\n              next.push(data.presence);\n            }\n            return next;\n          });\n          break;\n        \n        case 'user_joined':\n          setUsers(prev => {\n            if (!prev.find(u => u.userId === data.userId)) {\n              return [...prev, data.user];\n            }\n            return prev;\n          });\n          break;\n        \n        case 'user_left':\n          setUsers(prev => prev.filter(u => u.userId !== data.userId));\n          break;\n      }\n    });\n\n    return unsubscribe;\n  }, [client]);\n\n  const updatePresence = useCallback((updates: Partial<UserPresence>) => {\n    if (client) {\n      client.sendPresenceUpdate(updates);\n      \n      if (currentUser) {\n        setCurrentUser({ ...currentUser, ...updates });\n      }\n    }\n  }, [client, currentUser]);\n\n  const updateCursor = useCallback((x: number, y: number, component?: string) => {\n    if (client) {\n      client.sendCursorUpdate(x, y, component);\n    }\n  }, [client]);\n\n  const setUser = useCallback((userId: string, name: string, avatar?: string) => {\n    if (client) {\n      client.setUser(userId, name, avatar);\n      setCurrentUser({\n        userId,\n        name,\n        avatar,\n        lastSeen: new Date()\n      });\n    }\n  }, [client]);\n\n  return {\n    users,\n    currentUser,\n    updatePresence,\n    updateCursor,\n    setUser,\n    userCount: users.length\n  };\n}\n\n// Hook for connection status with indicators\nexport function useConnectionStatus() {\n  const { client, connectionStatus, error } = useWebSocket({ url: '/ws' });\n  const [stats, setStats] = useState<WSStats | null>(null);\n  const [reconnectAttempts, setReconnectAttempts] = useState(0);\n\n  useEffect(() => {\n    if (!client) return;\n\n    const updateStats = () => {\n      setStats(client.getStats());\n    };\n\n    const unsubscribe = client.subscribe((event: string, data: any) => {\n      updateStats();\n      \n      if (event === 'connection_status_changed') {\n        if (data.newStatus === 'reconnecting') {\n          setReconnectAttempts(prev => prev + 1);\n        } else if (data.newStatus === 'connected') {\n          setReconnectAttempts(0);\n        }\n      }\n    });\n\n    // Initial stats\n    updateStats();\n\n    // Update stats periodically\n    const interval = setInterval(updateStats, 1000);\n\n    return () => {\n      unsubscribe();\n      clearInterval(interval);\n    };\n  }, [client]);\n\n  const getStatusColor = useCallback(() => {\n    switch (connectionStatus) {\n      case 'connected': return 'green';\n      case 'connecting': return 'yellow';\n      case 'reconnecting': return 'orange';\n      case 'disconnected': return 'gray';\n      case 'error': return 'red';\n      default: return 'gray';\n    }\n  }, [connectionStatus]);\n\n  const getStatusText = useCallback(() => {\n    switch (connectionStatus) {\n      case 'connected': return 'Connected';\n      case 'connecting': return 'Connecting...';\n      case 'reconnecting': return `Reconnecting... (${reconnectAttempts})`;\n      case 'disconnected': return 'Disconnected';\n      case 'error': return 'Connection Error';\n      default: return 'Unknown';\n    }\n  }, [connectionStatus, reconnectAttempts]);\n\n  return {\n    connectionStatus,\n    error,\n    stats,\n    reconnectAttempts,\n    getStatusColor,\n    getStatusText,\n    isConnected: connectionStatus === 'connected',\n    isReconnecting: connectionStatus === 'reconnecting'\n  };\n}\n\n// Hook for WebSocket events\nexport function useWebSocketEvents() {\n  const { client } = useWebSocket({ url: '/ws' });\n  const [events, setEvents] = useState<Array<{ event: string; data: any; timestamp: Date }>>([]);\n  const maxEvents = 100;\n\n  useEffect(() => {\n    if (!client) return;\n\n    const unsubscribe = client.subscribe((event: string, data: any) => {\n      setEvents(prev => {\n        const newEvent = { event, data, timestamp: new Date() };\n        const next = [newEvent, ...prev].slice(0, maxEvents);\n        return next;\n      });\n    });\n\n    return unsubscribe;\n  }, [client]);\n\n  const clearEvents = useCallback(() => {\n    setEvents([]);\n  }, []);\n\n  return {\n    events,\n    clearEvents,\n    eventCount: events.length\n  };\n}\n\n// Combined hook for full WebSocket functionality\nexport function useRealtimeCollaboration(config?: Partial<WSClientConfig>) {\n  const defaultConfig: WSClientConfig = {\n    url: process.env.NEXT_PUBLIC_WS_URL || '/ws',\n    enablePresence: true,\n    enableOptimisticUpdates: true,\n    ...config\n  };\n\n  const websocket = useWebSocket(defaultConfig);\n  const sync = useRealtimeSync();\n  const optimistic = useOptimisticUpdates();\n  const presence = usePresence();\n  const connection = useConnectionStatus();\n\n  return {\n    // WebSocket connection\n    ...websocket,\n    \n    // State synchronization\n    ...sync,\n    \n    // Optimistic updates\n    ...optimistic,\n    \n    // User presence\n    ...presence,\n    \n    // Connection status\n    ...connection\n  };\n}"
+'use client';
+
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { WebSocketClient, WSClientConfig, ConnectionStatus, UserPresence, WSStats } from './client';
+import { useBiteBaseState } from '../state/context';
+import { StateAction } from '../state/types';
+
+// Hook for WebSocket connection management
+export function useWebSocket(config: WSClientConfig) {
+  const [client, setClient] = useState<WebSocketClient | null>(null);
+  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('disconnected');
+  const [error, setError] = useState<string | null>(null);
+  const { synchronizer } = useBiteBaseState();
+  const configRef = useRef(config);
+
+  // Update config ref when config changes
+  useEffect(() => {
+    configRef.current = config;
+  }, [config]);
+
+  // Initialize WebSocket client
+  useEffect(() => {
+    const wsClient = new WebSocketClient(configRef.current);
+
+    // Set up event listeners
+    const unsubscribe = wsClient.subscribe((event: string, data: any) => {
+      switch (event) {
+        case 'connection_status_changed':
+          setConnectionStatus(data.newStatus);
+          break;
+        case 'error':
+          setError(data.error || 'WebSocket error');
+          break;
+        case 'connected':
+          setError(null);
+          break;
+      }
+    });
+
+    // Connect synchronizer
+    if (synchronizer) {
+      wsClient.setSynchronizer(synchronizer);
+    }
+
+    setClient(wsClient);
+
+    return () => {
+      unsubscribe();
+      wsClient.destroy();
+    };
+  }, [synchronizer]);
+
+  // Connect/disconnect methods
+  const connect = useCallback(async () => {
+    if (client) {
+      try {
+        await client.connect();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Connection failed');
+      }
+    }
+  }, [client]);
+
+  const disconnect = useCallback(() => {
+    if (client) {
+      client.disconnect();
+    }
+  }, [client]);
+
+  // User management
+  const setUser = useCallback((userId: string, name: string, avatar?: string) => {
+    if (client) {
+      client.setUser(userId, name, avatar);
+    }
+  }, [client]);
+
+  return {
+    client,
+    connectionStatus,
+    error,
+    isConnected: connectionStatus === 'connected',
+    connect,
+    disconnect,
+    setUser
+  };
+}
+
+// Hook for real-time state synchronization
+export function useRealtimeSync() {
+  const { client } = useWebSocket({ url: '/ws' });
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'conflict'>('idle');
+  const [lastSync, setLastSync] = useState<Date | null>(null);
+
+  useEffect(() => {
+    if (!client) return;
+
+    const unsubscribe = client.subscribe((event: string, data: any) => {
+      switch (event) {
+        case 'state_updated':
+          setLastSync(new Date());
+          setSyncStatus('idle');
+          break;
+        case 'state_synced':
+          setLastSync(new Date());
+          setSyncStatus('idle');
+          break;
+        case 'state_conflict':
+          setSyncStatus('conflict');
+          break;
+      }
+    });
+
+    return unsubscribe;
+  }, [client]);
+
+  const requestSync = useCallback(() => {
+    if (client) {
+      setSyncStatus('syncing');
+      client.requestStateSync();
+    }
+  }, [client]);
+
+  return {
+    syncStatus,
+    lastSync,
+    requestSync
+  };
+}
+
+// Hook for optimistic updates
+export function useOptimisticUpdates() {
+  const { client } = useWebSocket({ url: '/ws', enableOptimisticUpdates: true });
+  const [pendingUpdates, setPendingUpdates] = useState<Map<string, StateAction>>(new Map());
+  const [confirmedUpdates, setConfirmedUpdates] = useState<Set<string>>(new Set());
+  const [rejectedUpdates, setRejectedUpdates] = useState<Map<string, string>>(new Map());
+
+  useEffect(() => {
+    if (!client) return;
+
+    const unsubscribe = client.subscribe((event: string, data: any) => {
+      switch (event) {
+        case 'optimistic_confirmed':
+          setPendingUpdates(prev => {
+            const next = new Map(prev);
+            next.delete(data.updateId);
+            return next;
+          });
+          setConfirmedUpdates(prev => new Set(prev).add(data.updateId));
+          break;
+
+        case 'optimistic_rejected':
+          setPendingUpdates(prev => {
+            const next = new Map(prev);
+            next.delete(data.updateId);
+            return next;
+          });
+          setRejectedUpdates(prev => new Map(prev).set(data.updateId, data.reason));
+          break;
+
+        case 'optimistic_rollback':
+          setPendingUpdates(prev => {
+            const next = new Map(prev);
+            next.delete(data.updateId);
+            return next;
+          });
+          break;
+      }
+    });
+
+    return unsubscribe;
+  }, [client]);
+
+  const sendOptimisticUpdate = useCallback((action: StateAction) => {
+    if (!client) {
+      throw new Error('WebSocket client not available');
+    }
+
+    const updateId = client.sendOptimisticUpdate(action);
+    setPendingUpdates(prev => new Map(prev).set(updateId, action));
+
+    return updateId;
+  }, [client]);
+
+  const rollbackUpdate = useCallback((updateId: string) => {
+    if (client) {
+      client.rollbackOptimisticUpdate(updateId);
+    }
+  }, [client]);
+
+  return {
+    sendOptimisticUpdate,
+    rollbackUpdate,
+    pendingUpdates: Array.from(pendingUpdates.entries()),
+    confirmedUpdates: Array.from(confirmedUpdates),
+    rejectedUpdates: Array.from(rejectedUpdates.entries()),
+    hasPendingUpdates: pendingUpdates.size > 0
+  };
+}
+
+// Hook for user presence
+export function usePresence() {
+  const { client } = useWebSocket({ url: '/ws', enablePresence: true });
+  const [users, setUsers] = useState<UserPresence[]>([]);
+  const [currentUser, setCurrentUser] = useState<UserPresence | null>(null);
+
+  useEffect(() => {
+    if (!client) return;
+
+    const unsubscribe = client.subscribe((event: string, data: any) => {
+      switch (event) {
+        case 'presence_updated':
+          setUsers(prev => {
+            const next = [...prev];
+            const index = next.findIndex(u => u.userId === data.userId);
+            if (index >= 0) {
+              next[index] = data.presence;
+            } else {
+              next.push(data.presence);
+            }
+            return next;
+          });
+          break;
+
+        case 'user_joined':
+          setUsers(prev => {
+            if (!prev.find(u => u.userId === data.userId)) {
+              return [...prev, data.user];
+            }
+            return prev;
+          });
+          break;
+
+        case 'user_left':
+          setUsers(prev => prev.filter(u => u.userId !== data.userId));
+          break;
+      }
+    });
+
+    return unsubscribe;
+  }, [client]);
+
+  const updatePresence = useCallback((updates: Partial<UserPresence>) => {
+    if (client) {
+      client.sendPresenceUpdate(updates);
+
+      if (currentUser) {
+        setCurrentUser({ ...currentUser, ...updates });
+      }
+    }
+  }, [client, currentUser]);
+
+  const updateCursor = useCallback((x: number, y: number, component?: string) => {
+    if (client) {
+      client.sendCursorUpdate(x, y, component);
+    }
+  }, [client]);
+
+  const setUser = useCallback((userId: string, name: string, avatar?: string) => {
+    if (client) {
+      client.setUser(userId, name, avatar);
+      setCurrentUser({
+        userId,
+        name,
+        avatar,
+        lastSeen: new Date()
+      });
+    }
+  }, [client]);
+
+  return {
+    users,
+    currentUser,
+    updatePresence,
+    updateCursor,
+    setUser,
+    userCount: users.length
+  };
+}
+
+// Hook for connection status with indicators
+export function useConnectionStatus() {
+  const { client, connectionStatus, error } = useWebSocket({ url: '/ws' });
+  const [stats, setStats] = useState<WSStats | null>(null);
+  const [reconnectAttempts, setReconnectAttempts] = useState(0);
+
+  useEffect(() => {
+    if (!client) return;
+
+    const updateStats = () => {
+      setStats(client.getStats());
+    };
+
+    const unsubscribe = client.subscribe((event: string, data: any) => {
+      updateStats();
+
+      if (event === 'connection_status_changed') {
+        if (data.newStatus === 'reconnecting') {
+          setReconnectAttempts(prev => prev + 1);
+        } else if (data.newStatus === 'connected') {
+          setReconnectAttempts(0);
+        }
+      }
+    });
+
+    // Initial stats
+    updateStats();
+
+    // Update stats periodically
+    const interval = setInterval(updateStats, 1000);
+
+    return () => {
+      unsubscribe();
+      clearInterval(interval);
+    };
+  }, [client]);
+
+  const getStatusColor = useCallback(() => {
+    switch (connectionStatus) {
+      case 'connected': return 'green';
+      case 'connecting': return 'yellow';
+      case 'reconnecting': return 'orange';
+      case 'disconnected': return 'gray';
+      case 'error': return 'red';
+      default: return 'gray';
+    }
+  }, [connectionStatus]);
+
+  const getStatusText = useCallback(() => {
+    switch (connectionStatus) {
+      case 'connected': return 'Connected';
+      case 'connecting': return 'Connecting...';
+      case 'reconnecting': return `Reconnecting... (${reconnectAttempts})`;
+      case 'disconnected': return 'Disconnected';
+      case 'error': return 'Connection Error';
+      default: return 'Unknown';
+    }
+  }, [connectionStatus, reconnectAttempts]);
+
+  return {
+    connectionStatus,
+    error,
+    stats,
+    reconnectAttempts,
+    getStatusColor,
+    getStatusText,
+    isConnected: connectionStatus === 'connected',
+    isReconnecting: connectionStatus === 'reconnecting'
+  };
+}
+
+// Hook for WebSocket events
+export function useWebSocketEvents() {
+  const { client } = useWebSocket({ url: '/ws' });
+  const [events, setEvents] = useState<Array<{ event: string; data: any; timestamp: Date }>>([]);
+  const maxEvents = 100;
+
+  useEffect(() => {
+    if (!client) return;
+
+    const unsubscribe = client.subscribe((event: string, data: any) => {
+      setEvents(prev => {
+        const newEvent = { event, data, timestamp: new Date() };
+        const next = [newEvent, ...prev].slice(0, maxEvents);
+        return next;
+      });
+    });
+
+    return unsubscribe;
+  }, [client]);
+
+  const clearEvents = useCallback(() => {
+    setEvents([]);
+  }, []);
+
+  return {
+    events,
+    clearEvents,
+    eventCount: events.length
+  };
+}
+
+// Combined hook for full WebSocket functionality
+export function useRealtimeCollaboration(config?: Partial<WSClientConfig>) {
+  const defaultConfig: WSClientConfig = {
+    url: process.env.NEXT_PUBLIC_WS_URL || '/ws',
+    enablePresence: true,
+    enableOptimisticUpdates: true,
+    ...config
+  };
+
+  const websocket = useWebSocket(defaultConfig);
+  const sync = useRealtimeSync();
+  const optimistic = useOptimisticUpdates();
+  const presence = usePresence();
+  const connection = useConnectionStatus();
+
+  return {
+    // WebSocket connection
+    ...websocket,
+
+    // State synchronization
+    ...sync,
+
+    // Optimistic updates
+    ...optimistic,
+
+    // User presence
+    ...presence,
+
+    // Connection status
+    ...connection
+  };
+}

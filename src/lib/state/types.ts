@@ -381,17 +381,21 @@ export interface BiteBaseState {
   lab: LabState;
   notebook: NotebookState;
   app: AppState;
+  collaboration: CollaborationState;
   version: string;
   lastUpdated: Date;
   sessionId: string;
+  workspaceId: string;
+  isCollaborative: boolean;
 }
 
 // State Actions
-export type StateAction = 
+export type StateAction =
   | ChatAction
   | LabAction
   | NotebookAction
-  | AppAction;
+  | AppAction
+  | CollaborationAction;
 
 export type ChatAction =
   | { type: 'CHAT_ADD_MESSAGE'; payload: ChatMessage }
@@ -444,6 +448,20 @@ export type AppAction =
   | { type: 'APP_CLOSE_MODAL'; payload: string }
   | { type: 'APP_SET_USER'; payload: UserState | null };
 
+export type CollaborationAction =
+  | { type: 'COLLAB_USER_JOIN'; payload: CollaborativeUser }
+  | { type: 'COLLAB_USER_LEAVE'; payload: string }
+  | { type: 'COLLAB_USER_UPDATE'; payload: { userId: string; updates: Partial<CollaborativeUser> } }
+  | { type: 'COLLAB_CURSOR_MOVE'; payload: CursorPosition }
+  | { type: 'COLLAB_SELECTION_CHANGE'; payload: SelectionRange }
+  | { type: 'COLLAB_ACQUIRE_LOCK'; payload: ResourceLock }
+  | { type: 'COLLAB_RELEASE_LOCK'; payload: string }
+  | { type: 'COLLAB_UPDATE_PRESENCE'; payload: PresenceData }
+  | { type: 'COLLAB_ADD_CONFLICT'; payload: StateConflict }
+  | { type: 'COLLAB_RESOLVE_CONFLICT'; payload: { conflictId: string; resolution: ConflictResolution } }
+  | { type: 'COLLAB_SET_CONNECTION_STATUS'; payload: CollaborationState['connectionStatus'] }
+  | { type: 'COLLAB_SYNC_STATE'; payload: { remoteState: Partial<BiteBaseState>; timestamp: Date } };
+
 // State Validation
 export interface StateValidationResult {
   valid: boolean;
@@ -464,11 +482,145 @@ export interface SerializedState {
   checksum: string;
 }
 
+// Real-time Collaboration Types
+export interface CollaborationState {
+  users: CollaborativeUser[];
+  cursors: CursorPosition[];
+  selections: SelectionRange[];
+  locks: ResourceLock[];
+  presence: PresenceData[];
+  conflicts: StateConflict[];
+  connectionStatus: 'connected' | 'disconnected' | 'reconnecting' | 'error';
+  lastSyncTimestamp: Date;
+}
+
+export interface CollaborativeUser {
+  id: string;
+  name: string;
+  avatar?: string;
+  color: string;
+  isOnline: boolean;
+  lastSeen: Date;
+  currentWorkspace: 'lab' | 'notebook' | null;
+  permissions: UserPermissions;
+}
+
+export interface UserPermissions {
+  canEdit: boolean;
+  canView: boolean;
+  canComment: boolean;
+  canShare: boolean;
+  canDelete: boolean;
+  isOwner: boolean;
+}
+
+export interface CursorPosition {
+  userId: string;
+  workspace: 'lab' | 'notebook';
+  elementId?: string;
+  x: number;
+  y: number;
+  timestamp: Date;
+}
+
+export interface SelectionRange {
+  userId: string;
+  workspace: 'lab' | 'notebook';
+  elementId: string;
+  startOffset: number;
+  endOffset: number;
+  timestamp: Date;
+}
+
+export interface ResourceLock {
+  id: string;
+  resourceType: 'dataset' | 'report' | 'chart' | 'analysis' | 'table';
+  resourceId: string;
+  userId: string;
+  lockedAt: Date;
+  expiresAt: Date;
+  lockType: 'read' | 'write' | 'exclusive';
+}
+
+export interface PresenceData {
+  userId: string;
+  workspace: 'lab' | 'notebook';
+  activity: 'viewing' | 'editing' | 'idle' | 'away';
+  currentSection?: string;
+  lastActivity: Date;
+}
+
+export interface StateConflict {
+  id: string;
+  type: 'concurrent_edit' | 'version_mismatch' | 'permission_denied' | 'lock_violation';
+  resourceType: string;
+  resourceId: string;
+  conflictingUsers: string[];
+  localChange: any;
+  remoteChange: any;
+  timestamp: Date;
+  resolved: boolean;
+  resolution?: ConflictResolution;
+}
+
+export interface ConflictResolution {
+  strategy: 'local_wins' | 'remote_wins' | 'merge' | 'manual';
+  mergedState?: any;
+  resolvedBy: string;
+  resolvedAt: Date;
+}
+
+// WebSocket Message Types
+export interface WebSocketMessage {
+  id: string;
+  type: WebSocketMessageType;
+  payload: any;
+  timestamp: Date;
+  userId: string;
+  sessionId: string;
+  workspaceId: string;
+}
+
+export type WebSocketMessageType =
+  | 'state_sync'
+  | 'state_patch'
+  | 'user_join'
+  | 'user_leave'
+  | 'cursor_update'
+  | 'selection_update'
+  | 'lock_request'
+  | 'lock_release'
+  | 'presence_update'
+  | 'conflict_detected'
+  | 'conflict_resolved'
+  | 'ping'
+  | 'pong';
+
+// Cross-Workspace Synchronization
+export interface CrossWorkspaceSync {
+  labToNotebook: WorkspaceSyncRule[];
+  notebookToLab: WorkspaceSyncRule[];
+  bidirectional: WorkspaceSyncRule[];
+}
+
+export interface WorkspaceSyncRule {
+  id: string;
+  sourceWorkspace: 'lab' | 'notebook';
+  targetWorkspace: 'lab' | 'notebook';
+  sourceFields: string[];
+  targetFields: string[];
+  syncMode: 'immediate' | 'debounced' | 'manual';
+  transformFunction?: (data: any) => any;
+  enabled: boolean;
+}
+
 // State Synchronization
 export interface StateSyncEvent {
-  type: 'state_update' | 'state_reset' | 'state_conflict';
+  type: 'state_update' | 'state_reset' | 'state_conflict' | 'user_join' | 'user_leave' | 'cursor_move' | 'selection_change' | 'lock_acquired' | 'lock_released';
   payload: any;
   timestamp: Date;
   source: 'local' | 'remote';
   sessionId: string;
+  userId?: string;
+  workspaceId?: string;
 }

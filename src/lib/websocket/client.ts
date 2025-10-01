@@ -1,1 +1,585 @@
-import { io, Socket } from 'socket.io-client';\nimport { BiteBaseState, StateAction, StateSyncEvent } from '../state/types';\nimport { StateSynchronizer } from '../state/synchronization';\nimport { StateSerializer } from '../state/serialization';\n\n// WebSocket message types\nexport interface WSMessage {\n  type: WSMessageType;\n  payload: any;\n  timestamp: Date;\n  sessionId: string;\n  userId?: string;\n}\n\nexport type WSMessageType = \n  | 'state_sync'\n  | 'state_update'\n  | 'state_conflict'\n  | 'user_join'\n  | 'user_leave'\n  | 'cursor_update'\n  | 'presence_update'\n  | 'chat_message'\n  | 'workspace_update'\n  | 'connection_status'\n  | 'error';\n\n// Connection status\nexport type ConnectionStatus = \n  | 'disconnected'\n  | 'connecting'\n  | 'connected'\n  | 'reconnecting'\n  | 'error';\n\n// User presence information\nexport interface UserPresence {\n  userId: string;\n  name: string;\n  avatar?: string;\n  cursor?: {\n    x: number;\n    y: number;\n    component?: string;\n  };\n  activeWorkspace?: string;\n  lastSeen: Date;\n}\n\n// WebSocket client configuration\nexport interface WSClientConfig {\n  url: string;\n  autoConnect?: boolean;\n  reconnectAttempts?: number;\n  reconnectDelay?: number;\n  timeout?: number;\n  enablePresence?: boolean;\n  enableOptimisticUpdates?: boolean;\n}\n\n// WebSocket client for real-time state synchronization\nexport class WebSocketClient {\n  private socket: Socket | null = null;\n  private config: Required<WSClientConfig>;\n  private synchronizer: StateSynchronizer | null = null;\n  private connectionStatus: ConnectionStatus = 'disconnected';\n  private reconnectAttempts = 0;\n  private reconnectTimer: NodeJS.Timeout | null = null;\n  private presenceUsers = new Map<string, UserPresence>();\n  private optimisticUpdates = new Map<string, StateAction>();\n  private listeners = new Set<WSEventListener>();\n  private sessionId: string;\n  private userId?: string;\n\n  constructor(config: WSClientConfig) {\n    this.config = {\n      autoConnect: true,\n      reconnectAttempts: 5,\n      reconnectDelay: 1000,\n      timeout: 10000,\n      enablePresence: true,\n      enableOptimisticUpdates: true,\n      ...config\n    };\n    \n    this.sessionId = this.generateSessionId();\n    \n    if (this.config.autoConnect) {\n      this.connect();\n    }\n  }\n\n  /**\n   * Connect to WebSocket server\n   */\n  connect(): Promise<void> {\n    return new Promise((resolve, reject) => {\n      if (this.socket?.connected) {\n        resolve();\n        return;\n      }\n\n      this.setConnectionStatus('connecting');\n\n      this.socket = io(this.config.url, {\n        timeout: this.config.timeout,\n        transports: ['websocket', 'polling'],\n        upgrade: true,\n        rememberUpgrade: true\n      });\n\n      // Connection events\n      this.socket.on('connect', () => {\n        this.setConnectionStatus('connected');\n        this.reconnectAttempts = 0;\n        this.clearReconnectTimer();\n        \n        // Send initial presence\n        if (this.config.enablePresence) {\n          this.sendPresenceUpdate();\n        }\n        \n        this.emit('connected', { sessionId: this.sessionId });\n        resolve();\n      });\n\n      this.socket.on('disconnect', (reason) => {\n        this.setConnectionStatus('disconnected');\n        this.emit('disconnected', { reason });\n        \n        // Auto-reconnect if not manually disconnected\n        if (reason !== 'io client disconnect') {\n          this.scheduleReconnect();\n        }\n      });\n\n      this.socket.on('connect_error', (error) => {\n        this.setConnectionStatus('error');\n        this.emit('error', { error: error.message });\n        \n        if (this.reconnectAttempts === 0) {\n          reject(error);\n        } else {\n          this.scheduleReconnect();\n        }\n      });\n\n      // Message handlers\n      this.setupMessageHandlers();\n    });\n  }\n\n  /**\n   * Disconnect from WebSocket server\n   */\n  disconnect(): void {\n    this.clearReconnectTimer();\n    \n    if (this.socket) {\n      this.socket.disconnect();\n      this.socket = null;\n    }\n    \n    this.setConnectionStatus('disconnected');\n    this.presenceUsers.clear();\n    this.optimisticUpdates.clear();\n  }\n\n  /**\n   * Set the state synchronizer\n   */\n  setSynchronizer(synchronizer: StateSynchronizer): void {\n    this.synchronizer = synchronizer;\n    \n    // Subscribe to local state changes\n    synchronizer.subscribe((event: StateSyncEvent) => {\n      if (event.source === 'local' && this.isConnected()) {\n        this.broadcastStateUpdate(event);\n      }\n    });\n  }\n\n  /**\n   * Set user information\n   */\n  setUser(userId: string, name: string, avatar?: string): void {\n    this.userId = userId;\n    \n    if (this.config.enablePresence && this.isConnected()) {\n      this.sendPresenceUpdate({ name, avatar });\n    }\n  }\n\n  /**\n   * Send state update to other clients\n   */\n  private broadcastStateUpdate(event: StateSyncEvent): void {\n    if (!this.socket || !this.synchronizer) return;\n\n    const message: WSMessage = {\n      type: 'state_update',\n      payload: {\n        action: event.payload.action,\n        timestamp: event.timestamp,\n        stateChecksum: StateSerializer.serialize(this.synchronizer.getState()).checksum\n      },\n      timestamp: new Date(),\n      sessionId: this.sessionId,\n      userId: this.userId\n    };\n\n    this.socket.emit('state_update', message);\n  }\n\n  /**\n   * Send optimistic update\n   */\n  sendOptimisticUpdate(action: StateAction): string {\n    if (!this.config.enableOptimisticUpdates || !this.socket) {\n      throw new Error('Optimistic updates not enabled or not connected');\n    }\n\n    const updateId = this.generateUpdateId();\n    this.optimisticUpdates.set(updateId, action);\n\n    const message: WSMessage = {\n      type: 'state_update',\n      payload: {\n        action,\n        optimistic: true,\n        updateId\n      },\n      timestamp: new Date(),\n      sessionId: this.sessionId,\n      userId: this.userId\n    };\n\n    this.socket.emit('optimistic_update', message);\n    return updateId;\n  }\n\n  /**\n   * Rollback optimistic update\n   */\n  rollbackOptimisticUpdate(updateId: string): void {\n    const action = this.optimisticUpdates.get(updateId);\n    if (!action || !this.synchronizer) return;\n\n    // Perform rollback by undoing the action\n    this.synchronizer.undo();\n    this.optimisticUpdates.delete(updateId);\n    \n    this.emit('optimistic_rollback', { updateId, action });\n  }\n\n  /**\n   * Send presence update\n   */\n  sendPresenceUpdate(updates?: Partial<UserPresence>): void {\n    if (!this.socket || !this.userId) return;\n\n    const presence: Partial<UserPresence> = {\n      userId: this.userId,\n      lastSeen: new Date(),\n      ...updates\n    };\n\n    const message: WSMessage = {\n      type: 'presence_update',\n      payload: presence,\n      timestamp: new Date(),\n      sessionId: this.sessionId,\n      userId: this.userId\n    };\n\n    this.socket.emit('presence_update', message);\n  }\n\n  /**\n   * Send cursor position update\n   */\n  sendCursorUpdate(x: number, y: number, component?: string): void {\n    if (!this.config.enablePresence || !this.socket || !this.userId) return;\n\n    this.sendPresenceUpdate({\n      cursor: { x, y, component }\n    });\n  }\n\n  /**\n   * Get connection status\n   */\n  getConnectionStatus(): ConnectionStatus {\n    return this.connectionStatus;\n  }\n\n  /**\n   * Check if connected\n   */\n  isConnected(): boolean {\n    return this.connectionStatus === 'connected' && this.socket?.connected === true;\n  }\n\n  /**\n   * Get presence users\n   */\n  getPresenceUsers(): UserPresence[] {\n    return Array.from(this.presenceUsers.values());\n  }\n\n  /**\n   * Subscribe to WebSocket events\n   */\n  subscribe(listener: WSEventListener): () => void {\n    this.listeners.add(listener);\n    \n    return () => {\n      this.listeners.delete(listener);\n    };\n  }\n\n  /**\n   * Request full state sync\n   */\n  requestStateSync(): void {\n    if (!this.socket) return;\n\n    const message: WSMessage = {\n      type: 'state_sync',\n      payload: { request: true },\n      timestamp: new Date(),\n      sessionId: this.sessionId,\n      userId: this.userId\n    };\n\n    this.socket.emit('request_sync', message);\n  }\n\n  /**\n   * Get WebSocket statistics\n   */\n  getStats(): WSStats {\n    return {\n      connectionStatus: this.connectionStatus,\n      reconnectAttempts: this.reconnectAttempts,\n      presenceUserCount: this.presenceUsers.size,\n      optimisticUpdateCount: this.optimisticUpdates.size,\n      sessionId: this.sessionId,\n      userId: this.userId,\n      connected: this.isConnected()\n    };\n  }\n\n  // Private methods\n\n  private setupMessageHandlers(): void {\n    if (!this.socket) return;\n\n    // State synchronization\n    this.socket.on('state_update', (message: WSMessage) => {\n      this.handleStateUpdate(message);\n    });\n\n    this.socket.on('state_sync', (message: WSMessage) => {\n      this.handleStateSync(message);\n    });\n\n    this.socket.on('state_conflict', (message: WSMessage) => {\n      this.handleStateConflict(message);\n    });\n\n    // Presence updates\n    this.socket.on('presence_update', (message: WSMessage) => {\n      this.handlePresenceUpdate(message);\n    });\n\n    this.socket.on('user_join', (message: WSMessage) => {\n      this.handleUserJoin(message);\n    });\n\n    this.socket.on('user_leave', (message: WSMessage) => {\n      this.handleUserLeave(message);\n    });\n\n    // Optimistic updates\n    this.socket.on('optimistic_confirm', (message: WSMessage) => {\n      this.handleOptimisticConfirm(message);\n    });\n\n    this.socket.on('optimistic_reject', (message: WSMessage) => {\n      this.handleOptimisticReject(message);\n    });\n\n    // Error handling\n    this.socket.on('error', (message: WSMessage) => {\n      this.emit('error', message.payload);\n    });\n  }\n\n  private handleStateUpdate(message: WSMessage): void {\n    if (message.sessionId === this.sessionId) return; // Ignore own updates\n\n    if (!this.synchronizer) {\n      console.warn('Received state update but no synchronizer set');\n      return;\n    }\n\n    try {\n      // Apply remote state update\n      this.synchronizer.dispatch(message.payload.action);\n      \n      this.emit('state_updated', {\n        action: message.payload.action,\n        source: 'remote',\n        userId: message.userId\n      });\n    } catch (error) {\n      console.error('Failed to apply remote state update:', error);\n      this.requestStateSync(); // Request full sync on error\n    }\n  }\n\n  private handleStateSync(message: WSMessage): void {\n    if (!this.synchronizer) return;\n\n    try {\n      const remoteState = StateSerializer.deserialize(message.payload.state);\n      this.synchronizer.reset(remoteState);\n      \n      this.emit('state_synced', {\n        source: 'remote',\n        userId: message.userId\n      });\n    } catch (error) {\n      console.error('Failed to sync remote state:', error);\n    }\n  }\n\n  private handleStateConflict(message: WSMessage): void {\n    this.emit('state_conflict', {\n      conflict: message.payload,\n      userId: message.userId\n    });\n  }\n\n  private handlePresenceUpdate(message: WSMessage): void {\n    if (message.userId && message.userId !== this.userId) {\n      const presence = message.payload as UserPresence;\n      this.presenceUsers.set(message.userId, presence);\n      \n      this.emit('presence_updated', {\n        userId: message.userId,\n        presence\n      });\n    }\n  }\n\n  private handleUserJoin(message: WSMessage): void {\n    if (message.userId && message.userId !== this.userId) {\n      const user = message.payload as UserPresence;\n      this.presenceUsers.set(message.userId, user);\n      \n      this.emit('user_joined', {\n        userId: message.userId,\n        user\n      });\n    }\n  }\n\n  private handleUserLeave(message: WSMessage): void {\n    if (message.userId && message.userId !== this.userId) {\n      this.presenceUsers.delete(message.userId);\n      \n      this.emit('user_left', {\n        userId: message.userId\n      });\n    }\n  }\n\n  private handleOptimisticConfirm(message: WSMessage): void {\n    const { updateId } = message.payload;\n    \n    if (this.optimisticUpdates.has(updateId)) {\n      this.optimisticUpdates.delete(updateId);\n      \n      this.emit('optimistic_confirmed', {\n        updateId\n      });\n    }\n  }\n\n  private handleOptimisticReject(message: WSMessage): void {\n    const { updateId, reason } = message.payload;\n    \n    if (this.optimisticUpdates.has(updateId)) {\n      this.rollbackOptimisticUpdate(updateId);\n      \n      this.emit('optimistic_rejected', {\n        updateId,\n        reason\n      });\n    }\n  }\n\n  private setConnectionStatus(status: ConnectionStatus): void {\n    if (this.connectionStatus !== status) {\n      const oldStatus = this.connectionStatus;\n      this.connectionStatus = status;\n      \n      this.emit('connection_status_changed', {\n        oldStatus,\n        newStatus: status\n      });\n    }\n  }\n\n  private scheduleReconnect(): void {\n    if (this.reconnectAttempts >= this.config.reconnectAttempts) {\n      this.setConnectionStatus('error');\n      return;\n    }\n\n    this.setConnectionStatus('reconnecting');\n    this.reconnectAttempts++;\n\n    const delay = this.config.reconnectDelay * Math.pow(2, this.reconnectAttempts - 1);\n    \n    this.reconnectTimer = setTimeout(() => {\n      this.connect().catch(() => {\n        // Will be handled by connect_error event\n      });\n    }, delay);\n  }\n\n  private clearReconnectTimer(): void {\n    if (this.reconnectTimer) {\n      clearTimeout(this.reconnectTimer);\n      this.reconnectTimer = null;\n    }\n  }\n\n  private emit(event: string, data: any): void {\n    this.listeners.forEach(listener => {\n      try {\n        listener(event, data);\n      } catch (error) {\n        console.error('WebSocket event listener error:', error);\n      }\n    });\n  }\n\n  private generateSessionId(): string {\n    return `ws_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;\n  }\n\n  private generateUpdateId(): string {\n    return `update_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;\n  }\n\n  /**\n   * Cleanup resources\n   */\n  destroy(): void {\n    this.disconnect();\n    this.listeners.clear();\n  }\n}\n\n// Types\nexport type WSEventListener = (event: string, data: any) => void;\n\nexport interface WSStats {\n  connectionStatus: ConnectionStatus;\n  reconnectAttempts: number;\n  presenceUserCount: number;\n  optimisticUpdateCount: number;\n  sessionId: string;\n  userId?: string;\n  connected: boolean;\n}\n\n// Factory function\nexport function createWebSocketClient(config: WSClientConfig): WebSocketClient {\n  return new WebSocketClient(config);\n}"
+import { io, Socket } from 'socket.io-client';
+import { BiteBaseState, StateAction, StateSyncEvent } from '../state/types';
+import { StateSynchronizer } from '../state/synchronization';
+import { StateSerializer } from '../state/serialization';
+
+// WebSocket message types
+export interface WSMessage {
+  type: WSMessageType;
+  payload: any;
+  timestamp: Date;
+  sessionId: string;
+  userId?: string;
+}
+
+export type WSMessageType =
+  | 'state_sync'
+  | 'state_update'
+  | 'state_conflict'
+  | 'user_join'
+  | 'user_leave'
+  | 'cursor_update'
+  | 'presence_update'
+  | 'chat_message'
+  | 'workspace_update'
+  | 'connection_status'
+  | 'error';
+
+// Connection status
+export type ConnectionStatus =
+  | 'disconnected'
+  | 'connecting'
+  | 'connected'
+  | 'reconnecting'
+  | 'error';
+
+// User presence information
+export interface UserPresence {
+  userId: string;
+  name: string;
+  avatar?: string;
+  cursor?: {
+    x: number;
+    y: number;
+    component?: string;
+  };
+  activeWorkspace?: string;
+  lastSeen: Date;
+}
+
+// WebSocket client configuration
+export interface WSClientConfig {
+  url: string;
+  autoConnect?: boolean;
+  reconnectAttempts?: number;
+  reconnectDelay?: number;
+  timeout?: number;
+  enablePresence?: boolean;
+  enableOptimisticUpdates?: boolean;
+}
+
+// WebSocket client for real-time state synchronization
+export class WebSocketClient {
+  private socket: Socket | null = null;
+  private config: Required<WSClientConfig>;
+  private synchronizer: StateSynchronizer | null = null;
+  private connectionStatus: ConnectionStatus = 'disconnected';
+  private reconnectAttempts = 0;
+  private reconnectTimer: NodeJS.Timeout | null = null;
+  private presenceUsers = new Map<string, UserPresence>();
+  private optimisticUpdates = new Map<string, StateAction>();
+  private listeners = new Set<WSEventListener>();
+  private sessionId: string;
+  private userId?: string;
+
+  constructor(config: WSClientConfig) {
+    this.config = {
+      autoConnect: true,
+      reconnectAttempts: 5,
+      reconnectDelay: 1000,
+      timeout: 10000,
+      enablePresence: true,
+      enableOptimisticUpdates: true,
+      ...config
+    };
+
+    this.sessionId = this.generateSessionId();
+
+    if (this.config.autoConnect) {
+      this.connect();
+    }
+  }
+
+  /**
+   * Connect to WebSocket server
+   */
+  connect(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      if (this.socket?.connected) {
+        resolve();
+        return;
+      }
+
+      this.setConnectionStatus('connecting');
+
+      this.socket = io(this.config.url, {
+        timeout: this.config.timeout,
+        transports: ['websocket', 'polling'],
+        upgrade: true,
+        rememberUpgrade: true
+      });
+
+      // Connection events
+      this.socket.on('connect', () => {
+        this.setConnectionStatus('connected');
+        this.reconnectAttempts = 0;
+        this.clearReconnectTimer();
+
+        // Send initial presence
+        if (this.config.enablePresence) {
+          this.sendPresenceUpdate();
+        }
+
+        this.emit('connected', { sessionId: this.sessionId });
+        resolve();
+      });
+
+      this.socket.on('disconnect', (reason) => {
+        this.setConnectionStatus('disconnected');
+        this.emit('disconnected', { reason });
+
+        // Auto-reconnect if not manually disconnected
+        if (reason !== 'io client disconnect') {
+          this.scheduleReconnect();
+        }
+      });
+
+      this.socket.on('connect_error', (error) => {
+        this.setConnectionStatus('error');
+        this.emit('error', { error: error.message });
+
+        if (this.reconnectAttempts === 0) {
+          reject(error);
+        } else {
+          this.scheduleReconnect();
+        }
+      });
+
+      // Message handlers
+      this.setupMessageHandlers();
+    });
+  }
+
+  /**
+   * Disconnect from WebSocket server
+   */
+  disconnect(): void {
+    this.clearReconnectTimer();
+
+    if (this.socket) {
+      this.socket.disconnect();
+      this.socket = null;
+    }
+
+    this.setConnectionStatus('disconnected');
+    this.presenceUsers.clear();
+    this.optimisticUpdates.clear();
+  }
+
+  /**
+   * Set the state synchronizer
+   */
+  setSynchronizer(synchronizer: StateSynchronizer): void {
+    this.synchronizer = synchronizer;
+
+    // Subscribe to local state changes
+    synchronizer.subscribe((event: StateSyncEvent) => {
+      if (event.source === 'local' && this.isConnected()) {
+        this.broadcastStateUpdate(event);
+      }
+    });
+  }
+
+  /**
+   * Set user information
+   */
+  setUser(userId: string, name: string, avatar?: string): void {
+    this.userId = userId;
+
+    if (this.config.enablePresence && this.isConnected()) {
+      this.sendPresenceUpdate({ name, avatar });
+    }
+  }
+
+  /**
+   * Send state update to other clients
+   */
+  private broadcastStateUpdate(event: StateSyncEvent): void {
+    if (!this.socket || !this.synchronizer) return;
+
+    const message: WSMessage = {
+      type: 'state_update',
+      payload: {
+        action: event.payload.action,
+        timestamp: event.timestamp,
+        stateChecksum: StateSerializer.serialize(this.synchronizer.getState()).checksum
+      },
+      timestamp: new Date(),
+      sessionId: this.sessionId,
+      userId: this.userId
+    };
+
+    this.socket.emit('state_update', message);
+  }
+
+  /**
+   * Send optimistic update
+   */
+  sendOptimisticUpdate(action: StateAction): string {
+    if (!this.config.enableOptimisticUpdates || !this.socket) {
+      throw new Error('Optimistic updates not enabled or not connected');
+    }
+
+    const updateId = this.generateUpdateId();
+    this.optimisticUpdates.set(updateId, action);
+
+    const message: WSMessage = {
+      type: 'state_update',
+      payload: {
+        action,
+        optimistic: true,
+        updateId
+      },
+      timestamp: new Date(),
+      sessionId: this.sessionId,
+      userId: this.userId
+    };
+
+    this.socket.emit('optimistic_update', message);
+    return updateId;
+  }
+
+  /**
+   * Rollback optimistic update
+   */
+  rollbackOptimisticUpdate(updateId: string): void {
+    const action = this.optimisticUpdates.get(updateId);
+    if (!action || !this.synchronizer) return;
+
+    // Perform rollback by undoing the action
+    this.synchronizer.undo();
+    this.optimisticUpdates.delete(updateId);
+
+    this.emit('optimistic_rollback', { updateId, action });
+  }
+
+  /**
+   * Send presence update
+   */
+  sendPresenceUpdate(updates?: Partial<UserPresence>): void {
+    if (!this.socket || !this.userId) return;
+
+    const presence: Partial<UserPresence> = {
+      userId: this.userId,
+      lastSeen: new Date(),
+      ...updates
+    };
+
+    const message: WSMessage = {
+      type: 'presence_update',
+      payload: presence,
+      timestamp: new Date(),
+      sessionId: this.sessionId,
+      userId: this.userId
+    };
+
+    this.socket.emit('presence_update', message);
+  }
+
+  /**
+   * Send cursor position update
+   */
+  sendCursorUpdate(x: number, y: number, component?: string): void {
+    if (!this.config.enablePresence || !this.socket || !this.userId) return;
+
+    this.sendPresenceUpdate({
+      cursor: { x, y, component }
+    });
+  }
+
+  /**
+   * Get connection status
+   */
+  getConnectionStatus(): ConnectionStatus {
+    return this.connectionStatus;
+  }
+
+  /**
+   * Check if connected
+   */
+  isConnected(): boolean {
+    return this.connectionStatus === 'connected' && this.socket?.connected === true;
+  }
+
+  /**
+   * Get presence users
+   */
+  getPresenceUsers(): UserPresence[] {
+    return Array.from(this.presenceUsers.values());
+  }
+
+  /**
+   * Subscribe to WebSocket events
+   */
+  subscribe(listener: WSEventListener): () => void {
+    this.listeners.add(listener);
+
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  /**
+   * Request full state sync
+   */
+  requestStateSync(): void {
+    if (!this.socket) return;
+
+    const message: WSMessage = {
+      type: 'state_sync',
+      payload: { request: true },
+      timestamp: new Date(),
+      sessionId: this.sessionId,
+      userId: this.userId
+    };
+
+    this.socket.emit('request_sync', message);
+  }
+
+  /**
+   * Get WebSocket statistics
+   */
+  getStats(): WSStats {
+    return {
+      connectionStatus: this.connectionStatus,
+      reconnectAttempts: this.reconnectAttempts,
+      presenceUserCount: this.presenceUsers.size,
+      optimisticUpdateCount: this.optimisticUpdates.size,
+      sessionId: this.sessionId,
+      userId: this.userId,
+      connected: this.isConnected()
+    };
+  }
+
+  // Private methods
+
+  private setupMessageHandlers(): void {
+    if (!this.socket) return;
+
+    // State synchronization
+    this.socket.on('state_update', (message: WSMessage) => {
+      this.handleStateUpdate(message);
+    });
+
+    this.socket.on('state_sync', (message: WSMessage) => {
+      this.handleStateSync(message);
+    });
+
+    this.socket.on('state_conflict', (message: WSMessage) => {
+      this.handleStateConflict(message);
+    });
+
+    // Presence updates
+    this.socket.on('presence_update', (message: WSMessage) => {
+      this.handlePresenceUpdate(message);
+    });
+
+    this.socket.on('user_join', (message: WSMessage) => {
+      this.handleUserJoin(message);
+    });
+
+    this.socket.on('user_leave', (message: WSMessage) => {
+      this.handleUserLeave(message);
+    });
+
+    // Optimistic updates
+    this.socket.on('optimistic_confirm', (message: WSMessage) => {
+      this.handleOptimisticConfirm(message);
+    });
+
+    this.socket.on('optimistic_reject', (message: WSMessage) => {
+      this.handleOptimisticReject(message);
+    });
+
+    // Error handling
+    this.socket.on('error', (message: WSMessage) => {
+      this.emit('error', message.payload);
+    });
+  }
+
+  private handleStateUpdate(message: WSMessage): void {
+    if (message.sessionId === this.sessionId) return; // Ignore own updates
+
+    if (!this.synchronizer) {
+      console.warn('Received state update but no synchronizer set');
+      return;
+    }
+
+    try {
+      // Apply remote state update
+      this.synchronizer.dispatch(message.payload.action);
+
+      this.emit('state_updated', {
+        action: message.payload.action,
+        source: 'remote',
+        userId: message.userId
+      });
+    } catch (error) {
+      console.error('Failed to apply remote state update:', error);
+      this.requestStateSync(); // Request full sync on error
+    }
+  }
+
+  private handleStateSync(message: WSMessage): void {
+    if (!this.synchronizer) return;
+
+    try {
+      const remoteState = StateSerializer.deserialize(message.payload.state);
+      this.synchronizer.reset(remoteState);
+
+      this.emit('state_synced', {
+        source: 'remote',
+        userId: message.userId
+      });
+    } catch (error) {
+      console.error('Failed to sync remote state:', error);
+    }
+  }
+
+  private handleStateConflict(message: WSMessage): void {
+    this.emit('state_conflict', {
+      conflict: message.payload,
+      userId: message.userId
+    });
+  }
+
+  private handlePresenceUpdate(message: WSMessage): void {
+    if (message.userId && message.userId !== this.userId) {
+      const presence = message.payload as UserPresence;
+      this.presenceUsers.set(message.userId, presence);
+
+      this.emit('presence_updated', {
+        userId: message.userId,
+        presence
+      });
+    }
+  }
+
+  private handleUserJoin(message: WSMessage): void {
+    if (message.userId && message.userId !== this.userId) {
+      const user = message.payload as UserPresence;
+      this.presenceUsers.set(message.userId, user);
+
+      this.emit('user_joined', {
+        userId: message.userId,
+        user
+      });
+    }
+  }
+
+  private handleUserLeave(message: WSMessage): void {
+    if (message.userId && message.userId !== this.userId) {
+      this.presenceUsers.delete(message.userId);
+
+      this.emit('user_left', {
+        userId: message.userId
+      });
+    }
+  }
+
+  private handleOptimisticConfirm(message: WSMessage): void {
+    const { updateId } = message.payload;
+
+    if (this.optimisticUpdates.has(updateId)) {
+      this.optimisticUpdates.delete(updateId);
+
+      this.emit('optimistic_confirmed', {
+        updateId
+      });
+    }
+  }
+
+  private handleOptimisticReject(message: WSMessage): void {
+    const { updateId, reason } = message.payload;
+
+    if (this.optimisticUpdates.has(updateId)) {
+      this.rollbackOptimisticUpdate(updateId);
+
+      this.emit('optimistic_rejected', {
+        updateId,
+        reason
+      });
+    }
+  }
+
+  private setConnectionStatus(status: ConnectionStatus): void {
+    if (this.connectionStatus !== status) {
+      const oldStatus = this.connectionStatus;
+      this.connectionStatus = status;
+
+      this.emit('connection_status_changed', {
+        oldStatus,
+        newStatus: status
+      });
+    }
+  }
+
+  private scheduleReconnect(): void {
+    if (this.reconnectAttempts >= this.config.reconnectAttempts) {
+      this.setConnectionStatus('error');
+      return;
+    }
+
+    this.setConnectionStatus('reconnecting');
+    this.reconnectAttempts++;
+
+    const delay = this.config.reconnectDelay * Math.pow(2, this.reconnectAttempts - 1);
+
+    this.reconnectTimer = setTimeout(() => {
+      this.connect().catch(() => {
+        // Will be handled by connect_error event
+      });
+    }, delay);
+  }
+
+  private clearReconnectTimer(): void {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+  }
+
+  private emit(event: string, data: any): void {
+    this.listeners.forEach(listener => {
+      try {
+        listener(event, data);
+      } catch (error) {
+        console.error('WebSocket event listener error:', error);
+      }
+    });
+  }
+
+  private generateSessionId(): string {
+    return `ws_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  }
+
+  private generateUpdateId(): string {
+    return `update_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  }
+
+  /**
+   * Cleanup resources
+   */
+  destroy(): void {
+    this.disconnect();
+    this.listeners.clear();
+  }
+}
+
+// Types
+export type WSEventListener = (event: string, data: any) => void;
+
+export interface WSStats {
+  connectionStatus: ConnectionStatus;
+  reconnectAttempts: number;
+  presenceUserCount: number;
+  optimisticUpdateCount: number;
+  sessionId: string;
+  userId?: string;
+  connected: boolean;
+}
+
+// Factory function
+export function createWebSocketClient(config: WSClientConfig): WebSocketClient {
+  return new WebSocketClient(config);
+}

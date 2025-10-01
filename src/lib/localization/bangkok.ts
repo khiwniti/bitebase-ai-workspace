@@ -663,7 +663,7 @@ export class BangkokLocalizer {
   static getDistrictDistance(district1: BangkokDistrict, district2: BangkokDistrict): number {
     const info1 = this.getDistrictInfo(district1);
     const info2 = this.getDistrictInfo(district2);
-    
+
     if (!info1 || !info2) return 0;
 
     const lat1 = info1.coordinates.lat;
@@ -679,7 +679,347 @@ export class BangkokLocalizer {
               Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
               Math.sin(dLng/2) * Math.sin(dLng/2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-    
+
     return R * c; // Distance in kilometers
+  }
+
+  /**
+   * Enhanced Thai Baht formatting with business context
+   */
+  static formatBusinessCurrency(
+    amount: number,
+    options: {
+      precision?: 'exact' | 'rounded' | 'thousands' | 'millions';
+      context?: 'menu' | 'revenue' | 'report' | 'summary';
+      locale?: 'en' | 'th';
+    } = {}
+  ): string {
+    const { precision = 'rounded', context = 'report', locale = 'en' } = options;
+
+    let formattedAmount = amount;
+    let suffix = '';
+    let decimals = 0;
+
+    switch (precision) {
+      case 'exact':
+        decimals = 2;
+        break;
+      case 'rounded':
+        decimals = amount < 100 ? 2 : 0;
+        break;
+      case 'thousands':
+        if (amount >= 1000) {
+          formattedAmount = amount / 1000;
+          suffix = 'K';
+          decimals = 1;
+        }
+        break;
+      case 'millions':
+        if (amount >= 1000000) {
+          formattedAmount = amount / 1000000;
+          suffix = 'M';
+          decimals = 1;
+        } else if (amount >= 1000) {
+          formattedAmount = amount / 1000;
+          suffix = 'K';
+          decimals = 1;
+        }
+        break;
+    }
+
+    const formatted = new Intl.NumberFormat(locale === 'th' ? 'th-TH' : 'en-US', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals
+    }).format(formattedAmount);
+
+    return `${BANGKOK_LOCALIZATION.currency.symbol}${formatted}${suffix}`;
+  }
+
+  /**
+   * Format business hours in Bangkok time
+   */
+  static formatBusinessHours(
+    openTime: string,
+    closeTime: string,
+    options: {
+      format?: '12h' | '24h';
+      locale?: 'en' | 'th';
+      showTimezone?: boolean;
+    } = {}
+  ): string {
+    const { format = '12h', locale = 'en', showTimezone = false } = options;
+
+    const formatTime = (time: string) => {
+      const [hours, minutes] = time.split(':').map(Number);
+      const date = new Date();
+      date.setHours(hours, minutes, 0, 0);
+
+      const timeOptions: Intl.DateTimeFormatOptions = {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: format === '12h'
+      };
+
+      return new Intl.DateTimeFormat(
+        locale === 'th' ? 'th-TH' : 'en-US',
+        timeOptions
+      ).format(date);
+    };
+
+    const open = formatTime(openTime);
+    const close = formatTime(closeTime);
+    const result = `${open} - ${close}`;
+
+    return showTimezone ? `${result} (ICT)` : result;
+  }
+
+  /**
+   * Create time series data adjusted for Bangkok timezone
+   */
+  static createBangkokTimeSeries(
+    data: Array<{ timestamp: string | Date; value: number }>,
+    options: {
+      groupBy?: 'hour' | 'day' | 'week' | 'month';
+      aggregation?: 'sum' | 'average' | 'count' | 'max' | 'min';
+    } = {}
+  ): Array<{ timestamp: Date; value: number; label: string }> {
+    const { groupBy = 'day', aggregation = 'sum' } = options;
+
+    const bangkokData = data.map(item => ({
+      timestamp: this.toBangkokTime(
+        typeof item.timestamp === 'string'
+          ? new Date(item.timestamp)
+          : item.timestamp
+      ),
+      value: item.value
+    }));
+
+    // Group data by specified time period
+    const grouped = new Map<string, number[]>();
+
+    bangkokData.forEach(({ timestamp, value }) => {
+      let key: string;
+
+      switch (groupBy) {
+        case 'hour':
+          key = `${timestamp.getFullYear()}-${timestamp.getMonth()}-${timestamp.getDate()}-${timestamp.getHours()}`;
+          break;
+        case 'day':
+          key = `${timestamp.getFullYear()}-${timestamp.getMonth()}-${timestamp.getDate()}`;
+          break;
+        case 'week':
+          const weekStart = new Date(timestamp);
+          weekStart.setDate(timestamp.getDate() - timestamp.getDay());
+          key = `${weekStart.getFullYear()}-${weekStart.getMonth()}-${weekStart.getDate()}`;
+          break;
+        case 'month':
+          key = `${timestamp.getFullYear()}-${timestamp.getMonth()}`;
+          break;
+        default:
+          key = timestamp.toISOString();
+      }
+
+      if (!grouped.has(key)) {
+        grouped.set(key, []);
+      }
+      grouped.get(key)!.push(value);
+    });
+
+    // Aggregate grouped data
+    return Array.from(grouped.entries()).map(([key, values]) => {
+      let aggregatedValue: number;
+
+      switch (aggregation) {
+        case 'sum':
+          aggregatedValue = values.reduce((sum, val) => sum + val, 0);
+          break;
+        case 'average':
+          aggregatedValue = values.reduce((sum, val) => sum + val, 0) / values.length;
+          break;
+        case 'count':
+          aggregatedValue = values.length;
+          break;
+        case 'max':
+          aggregatedValue = Math.max(...values);
+          break;
+        case 'min':
+          aggregatedValue = Math.min(...values);
+          break;
+        default:
+          aggregatedValue = values[0];
+      }
+
+      // Reconstruct timestamp from key
+      const [year, month, day, hour] = key.split('-').map(Number);
+      const timestamp = new Date(year, month, day || 1, hour || 0);
+
+      return {
+        timestamp,
+        value: aggregatedValue,
+        label: this.formatDate(timestamp, { format: 'short' })
+      };
+    }).sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+  }
+
+  /**
+   * Get Thai restaurant name with transliteration
+   */
+  static formatThaiRestaurantName(
+    englishName: string,
+    thaiName?: string,
+    options: {
+      showBoth?: boolean;
+      prioritizeThai?: boolean;
+      maxLength?: number;
+    } = {}
+  ): string {
+    const { showBoth = true, prioritizeThai = false, maxLength = 50 } = options;
+
+    if (!thaiName) return englishName;
+
+    let result: string;
+
+    if (showBoth) {
+      if (prioritizeThai) {
+        result = `${thaiName} (${englishName})`;
+      } else {
+        result = `${englishName} (${thaiName})`;
+      }
+    } else {
+      result = prioritizeThai ? thaiName : englishName;
+    }
+
+    // Truncate if too long
+    if (result.length > maxLength) {
+      result = result.substring(0, maxLength - 3) + '...';
+    }
+
+    return result;
+  }
+
+  /**
+   * Format Thai menu item with English translation
+   */
+  static formatThaiMenuItem(
+    englishName: string,
+    thaiName?: string,
+    description?: string,
+    options: {
+      showDescription?: boolean;
+      locale?: 'en' | 'th';
+      maxLength?: number;
+    } = {}
+  ): { name: string; description?: string } {
+    const { showDescription = true, locale = 'en', maxLength = 100 } = options;
+
+    let name: string;
+    if (thaiName && locale === 'th') {
+      name = `${thaiName} (${englishName})`;
+    } else if (thaiName) {
+      name = `${englishName} (${thaiName})`;
+    } else {
+      name = englishName;
+    }
+
+    // Truncate name if too long
+    if (name.length > maxLength) {
+      name = name.substring(0, maxLength - 3) + '...';
+    }
+
+    const result: { name: string; description?: string } = { name };
+
+    if (showDescription && description) {
+      result.description = description;
+    }
+
+    return result;
+  }
+
+  /**
+   * Check if current time is during Bangkok business hours
+   */
+  static isBusinessHours(
+    openTime: string = '08:00',
+    closeTime: string = '22:00'
+  ): boolean {
+    const now = this.getCurrentBangkokTime();
+    const [openHour, openMinute] = openTime.split(':').map(Number);
+    const [closeHour, closeMinute] = closeTime.split(':').map(Number);
+
+    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+    const openMinutes = openHour * 60 + openMinute;
+    const closeMinutes = closeHour * 60 + closeMinute;
+
+    if (closeMinutes > openMinutes) {
+      // Same day (e.g., 8:00 - 22:00)
+      return currentMinutes >= openMinutes && currentMinutes <= closeMinutes;
+    } else {
+      // Crosses midnight (e.g., 20:00 - 02:00)
+      return currentMinutes >= openMinutes || currentMinutes <= closeMinutes;
+    }
+  }
+
+  /**
+   * Get Bangkok meal time period
+   */
+  static getMealTimePeriod(): 'breakfast' | 'lunch' | 'dinner' | 'late-night' {
+    const now = this.getCurrentBangkokTime();
+    const hour = now.getHours();
+
+    if (hour >= 6 && hour < 11) return 'breakfast';
+    if (hour >= 11 && hour < 16) return 'lunch';
+    if (hour >= 16 && hour < 23) return 'dinner';
+    return 'late-night';
+  }
+
+  /**
+   * Calculate peak hours for Bangkok restaurants
+   */
+  static getPeakHours(): {
+    breakfast: { start: string; end: string };
+    lunch: { start: string; end: string };
+    dinner: { start: string; end: string };
+  } {
+    return {
+      breakfast: { start: '07:30', end: '09:30' },
+      lunch: { start: '12:00', end: '14:00' },
+      dinner: { start: '18:30', end: '21:00' }
+    };
+  }
+
+  /**
+   * Format relative time in Bangkok timezone
+   */
+  static formatRelativeTime(
+    date: Date,
+    options: {
+      locale?: 'en' | 'th';
+      unit?: 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year';
+    } = {}
+  ): string {
+    const { locale = 'en' } = options;
+    const now = this.getCurrentBangkokTime();
+    const bangkokDate = this.toBangkokTime(date);
+
+    const rtf = new Intl.RelativeTimeFormat(
+      locale === 'th' ? 'th-TH' : 'en-US',
+      { numeric: 'auto' }
+    );
+
+    const diffMs = bangkokDate.getTime() - now.getTime();
+    const diffSeconds = Math.round(diffMs / 1000);
+    const diffMinutes = Math.round(diffMs / (1000 * 60));
+    const diffHours = Math.round(diffMs / (1000 * 60 * 60));
+    const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
+
+    if (Math.abs(diffSeconds) < 60) {
+      return rtf.format(diffSeconds, 'second');
+    } else if (Math.abs(diffMinutes) < 60) {
+      return rtf.format(diffMinutes, 'minute');
+    } else if (Math.abs(diffHours) < 24) {
+      return rtf.format(diffHours, 'hour');
+    } else {
+      return rtf.format(diffDays, 'day');
+    }
   }
 }

@@ -1,4 +1,4 @@
-import React, { forwardRef, useRef, useImperativeHandle } from 'react';
+import React, { forwardRef, useRef, useImperativeHandle, useMemo } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Download, Maximize2, Settings, RefreshCw } from 'lucide-react';
@@ -34,6 +34,7 @@ export interface BaseChartProps {
   width?: number;
   height?: number;
   className?: string;
+  children?: React.ReactNode;
   onDataPointClick?: (data: any, index: number) => void;
   onExport?: (format: 'png' | 'pdf' | 'svg') => void;
   onConfigChange?: (config: Partial<ChartConfig>) => void;
@@ -47,7 +48,7 @@ export interface ChartRef {
   getChartData: () => ChartData[];
 }
 
-export const BaseChart = forwardRef<ChartRef, BaseChartProps>(({
+const BaseChartComponent = forwardRef<ChartRef, BaseChartProps>(({
   data,
   config,
   width = 600,
@@ -62,6 +63,10 @@ export const BaseChart = forwardRef<ChartRef, BaseChartProps>(({
 }, ref) => {
   const chartRef = useRef<HTMLDivElement>(null);
 
+  // Memoize data to prevent unnecessary re-renders
+  const memoizedData = useMemo(() => data, [JSON.stringify(data)]);
+  const memoizedConfig = useMemo(() => config, [JSON.stringify(config)]);
+
   useImperativeHandle(ref, () => ({
     exportChart: (format: 'png' | 'pdf' | 'svg') => {
       if (onExport) {
@@ -75,7 +80,7 @@ export const BaseChart = forwardRef<ChartRef, BaseChartProps>(({
       // Trigger data refresh
       console.log('Refreshing chart data');
     },
-    getChartData: () => data
+    getChartData: () => memoizedData
   }));
 
   const handleExport = async (format: 'png' | 'pdf' | 'svg') => {
@@ -86,18 +91,18 @@ export const BaseChart = forwardRef<ChartRef, BaseChartProps>(({
       // In a real implementation, you'd use libraries like html2canvas or jsPDF
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
-      
+
       if (ctx) {
         canvas.width = width;
         canvas.height = height;
-        
+
         // Simple export placeholder
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, width, height);
         ctx.fillStyle = '#000000';
         ctx.font = '16px Arial';
         ctx.fillText(config.title || 'Chart', 20, 30);
-        
+
         // Download the canvas as image
         const link = document.createElement('a');
         link.download = `chart.${format === 'svg' ? 'png' : format}`;
@@ -131,7 +136,7 @@ export const BaseChart = forwardRef<ChartRef, BaseChartProps>(({
     );
   }
 
-  if (!data || data.length === 0) {
+  if (!memoizedData || memoizedData.length === 0) {
     return (
       <div className={cn("flex items-center justify-center border border-dashed border-border rounded-lg", className)} style={{ width, height }}>
         <div className="text-center">
@@ -157,7 +162,7 @@ export const BaseChart = forwardRef<ChartRef, BaseChartProps>(({
       )}
 
       {/* Chart Container */}
-      <div 
+      <div
         ref={chartRef}
         className="relative border border-border rounded-lg bg-background"
         style={{ width, height }}
@@ -200,11 +205,21 @@ export const BaseChart = forwardRef<ChartRef, BaseChartProps>(({
 
       {/* Chart Footer */}
       <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
-        <span>{data.length} data points</span>
+        <span>{memoizedData.length} data points</span>
         <span>Last updated: {new Date().toLocaleTimeString()}</span>
       </div>
     </div>
   );
 });
 
-BaseChart.displayName = 'BaseChart';
+export const BaseChart = React.memo(BaseChartComponent, (prevProps, nextProps) => {
+  // Custom comparison for performance
+  return (
+    JSON.stringify(prevProps.data) === JSON.stringify(nextProps.data) &&
+    JSON.stringify(prevProps.config) === JSON.stringify(nextProps.config) &&
+    prevProps.loading === nextProps.loading &&
+    prevProps.error === nextProps.error
+  );
+});
+
+BaseChart.displayName = 'BaseChart';

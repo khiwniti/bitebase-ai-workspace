@@ -1,1 +1,532 @@
-import { BiteBaseState, StateAction, StateSyncEvent } from './types';\nimport { StateSerializer, StateDiffer, StateDiff } from './serialization';\nimport { validateState } from './validation';\n\n// State synchronization engine for local state management\nexport class StateSynchronizer {\n  private state: BiteBaseState;\n  private listeners: Set<StateListener> = new Set();\n  private history: StateHistoryEntry[] = [];\n  private maxHistorySize: number = 50;\n  private autoSaveEnabled: boolean = true;\n  private autoSaveInterval: number = 5000; // 5 seconds\n  private autoSaveTimer: NodeJS.Timeout | null = null;\n  private sessionId: string;\n\n  constructor(initialState: BiteBaseState) {\n    this.state = StateSerializer.clone(initialState);\n    this.sessionId = this.generateSessionId();\n    this.startAutoSave();\n  }\n\n  /**\n   * Get current state (immutable)\n   */\n  getState(): BiteBaseState {\n    return StateSerializer.clone(this.state);\n  }\n\n  /**\n   * Dispatch an action to update state\n   */\n  dispatch(action: StateAction): void {\n    try {\n      const oldState = StateSerializer.clone(this.state);\n      const newState = this.reducer(this.state, action);\n      \n      // Validate new state\n      const validation = validateState(newState);\n      if (!validation.valid) {\n        throw new Error(`Invalid state after action ${action.type}: ${validation.errors.map(e => e.message).join(', ')}`);\n      }\n\n      // Update state\n      this.state = newState;\n      \n      // Add to history\n      this.addToHistory(oldState, newState, action);\n      \n      // Notify listeners\n      this.notifyListeners({\n        type: 'state_update',\n        payload: { action, oldState, newState },\n        timestamp: new Date(),\n        source: 'local',\n        sessionId: this.sessionId\n      });\n      \n      // Trigger auto-save\n      this.scheduleAutoSave();\n    } catch (error) {\n      console.error('State dispatch error:', error);\n      throw error;\n    }\n  }\n\n  /**\n   * Subscribe to state changes\n   */\n  subscribe(listener: StateListener): () => void {\n    this.listeners.add(listener);\n    \n    // Return unsubscribe function\n    return () => {\n      this.listeners.delete(listener);\n    };\n  }\n\n  /**\n   * Reset state to initial or provided state\n   */\n  reset(newState?: BiteBaseState): void {\n    const oldState = StateSerializer.clone(this.state);\n    \n    if (newState) {\n      const validation = validateState(newState);\n      if (!validation.valid) {\n        throw new Error(`Invalid reset state: ${validation.errors.map(e => e.message).join(', ')}`);\n      }\n      this.state = StateSerializer.clone(newState);\n    } else {\n      // Reset to initial state from history\n      if (this.history.length > 0) {\n        this.state = StateSerializer.clone(this.history[0].oldState);\n      }\n    }\n    \n    // Clear history\n    this.history = [];\n    \n    // Notify listeners\n    this.notifyListeners({\n      type: 'state_reset',\n      payload: { oldState, newState: this.state },\n      timestamp: new Date(),\n      source: 'local',\n      sessionId: this.sessionId\n    });\n  }\n\n  /**\n   * Undo last action\n   */\n  undo(): boolean {\n    if (this.history.length === 0) {\n      return false;\n    }\n    \n    const lastEntry = this.history.pop()!;\n    const oldState = StateSerializer.clone(this.state);\n    this.state = StateSerializer.clone(lastEntry.oldState);\n    \n    // Notify listeners\n    this.notifyListeners({\n      type: 'state_update',\n      payload: { \n        action: { type: 'UNDO' as any }, \n        oldState, \n        newState: this.state \n      },\n      timestamp: new Date(),\n      source: 'local',\n      sessionId: this.sessionId\n    });\n    \n    return true;\n  }\n\n  /**\n   * Get state history\n   */\n  getHistory(): StateHistoryEntry[] {\n    return [...this.history];\n  }\n\n  /**\n   * Save state to localStorage\n   */\n  save(key: string = 'bitebase-state'): void {\n    try {\n      const serialized = StateSerializer.serialize(this.state);\n      localStorage.setItem(key, JSON.stringify(serialized));\n      localStorage.setItem(`${key}-timestamp`, new Date().toISOString());\n    } catch (error) {\n      console.error('Failed to save state:', error);\n    }\n  }\n\n  /**\n   * Load state from localStorage\n   */\n  load(key: string = 'bitebase-state'): boolean {\n    try {\n      const saved = localStorage.getItem(key);\n      if (!saved) {\n        return false;\n      }\n      \n      const serialized = JSON.parse(saved);\n      const loadedState = StateSerializer.deserialize(serialized);\n      \n      // Update session ID and timestamp\n      loadedState.sessionId = this.sessionId;\n      loadedState.lastUpdated = new Date();\n      \n      const oldState = StateSerializer.clone(this.state);\n      this.state = loadedState;\n      \n      // Notify listeners\n      this.notifyListeners({\n        type: 'state_update',\n        payload: { \n          action: { type: 'LOAD_STATE' as any }, \n          oldState, \n          newState: this.state \n        },\n        timestamp: new Date(),\n        source: 'local',\n        sessionId: this.sessionId\n      });\n      \n      return true;\n    } catch (error) {\n      console.error('Failed to load state:', error);\n      return false;\n    }\n  }\n\n  /**\n   * Export state as JSON\n   */\n  export(): string {\n    const serialized = StateSerializer.serialize(this.state);\n    return JSON.stringify({\n      ...serialized,\n      exportedAt: new Date().toISOString(),\n      version: '1.0.0'\n    }, null, 2);\n  }\n\n  /**\n   * Import state from JSON\n   */\n  import(jsonData: string): void {\n    try {\n      const data = JSON.parse(jsonData);\n      const loadedState = StateSerializer.deserialize(data);\n      \n      // Update session ID and timestamp\n      loadedState.sessionId = this.sessionId;\n      loadedState.lastUpdated = new Date();\n      \n      const oldState = StateSerializer.clone(this.state);\n      this.state = loadedState;\n      \n      // Clear history\n      this.history = [];\n      \n      // Notify listeners\n      this.notifyListeners({\n        type: 'state_update',\n        payload: { \n          action: { type: 'IMPORT_STATE' as any }, \n          oldState, \n          newState: this.state \n        },\n        timestamp: new Date(),\n        source: 'local',\n        sessionId: this.sessionId\n      });\n    } catch (error) {\n      throw new Error(`Failed to import state: ${error instanceof Error ? error.message : 'Unknown error'}`);\n    }\n  }\n\n  /**\n   * Get state statistics\n   */\n  getStats(): StateStats {\n    return {\n      stateSize: StateSerializer.getSize(this.state),\n      historySize: this.history.length,\n      maxHistorySize: this.maxHistorySize,\n      listenerCount: this.listeners.size,\n      sessionId: this.sessionId,\n      lastUpdated: this.state.lastUpdated,\n      autoSaveEnabled: this.autoSaveEnabled,\n      autoSaveInterval: this.autoSaveInterval\n    };\n  }\n\n  /**\n   * Configure auto-save settings\n   */\n  configureAutoSave(enabled: boolean, interval?: number): void {\n    this.autoSaveEnabled = enabled;\n    \n    if (interval !== undefined) {\n      this.autoSaveInterval = interval;\n    }\n    \n    if (enabled) {\n      this.startAutoSave();\n    } else {\n      this.stopAutoSave();\n    }\n  }\n\n  /**\n   * Destroy synchronizer and cleanup\n   */\n  destroy(): void {\n    this.stopAutoSave();\n    this.listeners.clear();\n    this.history = [];\n  }\n\n  // Private methods\n\n  private reducer(state: BiteBaseState, action: StateAction): BiteBaseState {\n    const newState = StateSerializer.clone(state);\n    newState.lastUpdated = new Date();\n    \n    switch (action.type) {\n      // Chat actions\n      case 'CHAT_ADD_MESSAGE':\n        newState.chat.messages.push(action.payload);\n        break;\n      \n      case 'CHAT_UPDATE_MESSAGE':\n        const messageIndex = newState.chat.messages.findIndex(m => m.id === action.payload.id);\n        if (messageIndex !== -1) {\n          newState.chat.messages[messageIndex] = {\n            ...newState.chat.messages[messageIndex],\n            ...action.payload.updates\n          };\n        }\n        break;\n      \n      case 'CHAT_REMOVE_MESSAGE':\n        newState.chat.messages = newState.chat.messages.filter(m => m.id !== action.payload);\n        break;\n      \n      case 'CHAT_CLEAR_MESSAGES':\n        newState.chat.messages = [];\n        break;\n      \n      case 'CHAT_SET_LOADING':\n        newState.chat.isLoading = action.payload;\n        break;\n      \n      case 'CHAT_SET_ERROR':\n        newState.chat.error = action.payload;\n        break;\n      \n      case 'CHAT_UPDATE_SETTINGS':\n        newState.chat.settings = { ...newState.chat.settings, ...action.payload };\n        break;\n      \n      // Lab actions\n      case 'LAB_SET_ACTIVE_DATASET':\n        newState.lab.activeDataset = action.payload;\n        break;\n      \n      case 'LAB_ADD_DATASET':\n        newState.lab.datasets.push(action.payload);\n        break;\n      \n      case 'LAB_UPDATE_DATASET':\n        const datasetIndex = newState.lab.datasets.findIndex(d => d.id === action.payload.id);\n        if (datasetIndex !== -1) {\n          newState.lab.datasets[datasetIndex] = {\n            ...newState.lab.datasets[datasetIndex],\n            ...action.payload.updates\n          };\n        }\n        break;\n      \n      case 'LAB_REMOVE_DATASET':\n        newState.lab.datasets = newState.lab.datasets.filter(d => d.id !== action.payload);\n        break;\n      \n      case 'LAB_SET_ACTIVE_VIEW':\n        newState.lab.activeView = action.payload;\n        break;\n      \n      case 'LAB_ADD_FILTER':\n        newState.lab.filters.push(action.payload);\n        break;\n      \n      case 'LAB_REMOVE_FILTER':\n        newState.lab.filters = newState.lab.filters.filter(f => f.id !== action.payload);\n        break;\n      \n      case 'LAB_SET_SORT':\n        newState.lab.sortConfig = action.payload;\n        break;\n      \n      case 'LAB_SELECT_ROWS':\n        newState.lab.selectedRows = action.payload;\n        break;\n      \n      // Notebook actions\n      case 'NOTEBOOK_SET_ACTIVE_REPORT':\n        newState.notebook.activeReport = action.payload;\n        break;\n      \n      case 'NOTEBOOK_ADD_REPORT':\n        newState.notebook.reports.push(action.payload);\n        break;\n      \n      case 'NOTEBOOK_UPDATE_REPORT':\n        const reportIndex = newState.notebook.reports.findIndex(r => r.id === action.payload.id);\n        if (reportIndex !== -1) {\n          newState.notebook.reports[reportIndex] = {\n            ...newState.notebook.reports[reportIndex],\n            ...action.payload.updates\n          };\n        }\n        break;\n      \n      case 'NOTEBOOK_REMOVE_REPORT':\n        newState.notebook.reports = newState.notebook.reports.filter(r => r.id !== action.payload);\n        break;\n      \n      case 'NOTEBOOK_ADD_CHART':\n        newState.notebook.charts.push(action.payload);\n        break;\n      \n      case 'NOTEBOOK_UPDATE_CHART':\n        const chartIndex = newState.notebook.charts.findIndex(c => c.id === action.payload.id);\n        if (chartIndex !== -1) {\n          newState.notebook.charts[chartIndex] = {\n            ...newState.notebook.charts[chartIndex],\n            ...action.payload.updates\n          };\n        }\n        break;\n      \n      case 'NOTEBOOK_REMOVE_CHART':\n        newState.notebook.charts = newState.notebook.charts.filter(c => c.id !== action.payload);\n        break;\n      \n      // App actions\n      case 'APP_SET_MODE':\n        newState.app.ui.mode = action.payload;\n        break;\n      \n      case 'APP_TOGGLE_CHAT_SIDEBAR':\n        newState.app.ui.chatSidebarOpen = !newState.app.ui.chatSidebarOpen;\n        break;\n      \n      case 'APP_TOGGLE_SIDEBAR':\n        newState.app.ui.sidebarCollapsed = !newState.app.ui.sidebarCollapsed;\n        break;\n      \n      case 'APP_SET_LOADING':\n        newState.app.ui.loading = action.payload;\n        break;\n      \n      case 'APP_ADD_NOTIFICATION':\n        newState.app.ui.notifications.push(action.payload);\n        break;\n      \n      case 'APP_REMOVE_NOTIFICATION':\n        newState.app.ui.notifications = newState.app.ui.notifications.filter(n => n.id !== action.payload);\n        break;\n      \n      case 'APP_OPEN_MODAL':\n        newState.app.ui.modals.push(action.payload);\n        break;\n      \n      case 'APP_CLOSE_MODAL':\n        newState.app.ui.modals = newState.app.ui.modals.filter(m => m.id !== action.payload);\n        break;\n      \n      case 'APP_SET_USER':\n        newState.app.user = action.payload;\n        break;\n      \n      default:\n        console.warn(`Unknown action type: ${(action as any).type}`);\n        return state;\n    }\n    \n    return newState;\n  }\n\n  private addToHistory(oldState: BiteBaseState, newState: BiteBaseState, action: StateAction): void {\n    const diff = StateDiffer.diff(oldState, newState);\n    \n    this.history.push({\n      timestamp: new Date(),\n      action,\n      oldState,\n      newState,\n      diff\n    });\n    \n    // Limit history size\n    if (this.history.length > this.maxHistorySize) {\n      this.history.shift();\n    }\n  }\n\n  private notifyListeners(event: StateSyncEvent): void {\n    this.listeners.forEach(listener => {\n      try {\n        listener(event);\n      } catch (error) {\n        console.error('State listener error:', error);\n      }\n    });\n  }\n\n  private startAutoSave(): void {\n    if (this.autoSaveEnabled && !this.autoSaveTimer) {\n      this.autoSaveTimer = setInterval(() => {\n        this.save();\n      }, this.autoSaveInterval);\n    }\n  }\n\n  private stopAutoSave(): void {\n    if (this.autoSaveTimer) {\n      clearInterval(this.autoSaveTimer);\n      this.autoSaveTimer = null;\n    }\n  }\n\n  private scheduleAutoSave(): void {\n    if (this.autoSaveEnabled) {\n      this.stopAutoSave();\n      this.startAutoSave();\n    }\n  }\n\n  private generateSessionId(): string {\n    return `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;\n  }\n}\n\n// Types\nexport type StateListener = (event: StateSyncEvent) => void;\n\nexport interface StateHistoryEntry {\n  timestamp: Date;\n  action: StateAction;\n  oldState: BiteBaseState;\n  newState: BiteBaseState;\n  diff: StateDiff;\n}\n\nexport interface StateStats {\n  stateSize: number;\n  historySize: number;\n  maxHistorySize: number;\n  listenerCount: number;\n  sessionId: string;\n  lastUpdated: Date;\n  autoSaveEnabled: boolean;\n  autoSaveInterval: number;\n}"
+import { BiteBaseState, StateAction, StateSyncEvent } from './types';
+import { StateSerializer, StateDiffer, StateDiff } from './serialization';
+import { validateState } from './validation';
+
+// State synchronization engine for local state management
+export class StateSynchronizer {
+  private state: BiteBaseState;
+  private listeners: Set<StateListener> = new Set();
+  private history: StateHistoryEntry[] = [];
+  private maxHistorySize: number = 50;
+  private autoSaveEnabled: boolean = true;
+  private autoSaveInterval: number = 5000; // 5 seconds
+  private autoSaveTimer: NodeJS.Timeout | null = null;
+  private sessionId: string;
+
+  constructor(initialState: BiteBaseState) {
+    this.state = StateSerializer.clone(initialState);
+    this.sessionId = this.generateSessionId();
+    this.startAutoSave();
+  }
+
+  /**
+   * Get current state (immutable)
+   */
+  getState(): BiteBaseState {
+    return StateSerializer.clone(this.state);
+  }
+
+  /**
+   * Dispatch an action to update state
+   */
+  dispatch(action: StateAction): void {
+    try {
+      const oldState = StateSerializer.clone(this.state);
+      const newState = this.reducer(this.state, action);
+      
+      // Validate new state
+      const validation = validateState(newState);
+      if (!validation.valid) {
+        throw new Error(`Invalid state after action ${action.type}: ${validation.errors.map(e => e.message).join(', ')}`);
+      }
+
+      // Update state
+      this.state = newState;
+      
+      // Add to history
+      this.addToHistory(oldState, newState, action);
+      
+      // Notify listeners
+      this.notifyListeners({
+        type: 'state_update',
+        payload: { action, oldState, newState },
+        timestamp: new Date(),
+        source: 'local',
+        sessionId: this.sessionId
+      });
+      
+      // Trigger auto-save
+      this.scheduleAutoSave();
+    } catch (error) {
+      console.error('State dispatch error:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Subscribe to state changes
+   */
+  subscribe(listener: StateListener): () => void {
+    this.listeners.add(listener);
+    
+    // Return unsubscribe function
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  /**
+   * Reset state to initial or provided state
+   */
+  reset(newState?: BiteBaseState): void {
+    const oldState = StateSerializer.clone(this.state);
+    
+    if (newState) {
+      const validation = validateState(newState);
+      if (!validation.valid) {
+        throw new Error(`Invalid reset state: ${validation.errors.map(e => e.message).join(', ')}`);
+      }
+      this.state = StateSerializer.clone(newState);
+    } else {
+      // Reset to initial state from history
+      if (this.history.length > 0) {
+        this.state = StateSerializer.clone(this.history[0].oldState);
+      }
+    }
+    
+    // Clear history
+    this.history = [];
+    
+    // Notify listeners
+    this.notifyListeners({
+      type: 'state_reset',
+      payload: { oldState, newState: this.state },
+      timestamp: new Date(),
+      source: 'local',
+      sessionId: this.sessionId
+    });
+  }
+
+  /**
+   * Undo last action
+   */
+  undo(): boolean {
+    if (this.history.length === 0) {
+      return false;
+    }
+    
+    const lastEntry = this.history.pop()!;
+    const oldState = StateSerializer.clone(this.state);
+    this.state = StateSerializer.clone(lastEntry.oldState);
+    
+    // Notify listeners
+    this.notifyListeners({
+      type: 'state_update',
+      payload: { 
+        action: { type: 'UNDO' as any }, 
+        oldState, 
+        newState: this.state 
+      },
+      timestamp: new Date(),
+      source: 'local',
+      sessionId: this.sessionId
+    });
+    
+    return true;
+  }
+
+  /**
+   * Get state history
+   */
+  getHistory(): StateHistoryEntry[] {
+    return [...this.history];
+  }
+
+  /**
+   * Save state to localStorage
+   */
+  save(key: string = 'bitebase-state'): void {
+    try {
+      const serialized = StateSerializer.serialize(this.state);
+      localStorage.setItem(key, JSON.stringify(serialized));
+      localStorage.setItem(`${key}-timestamp`, new Date().toISOString());
+    } catch (error) {
+      console.error('Failed to save state:', error);
+    }
+  }
+
+  /**
+   * Load state from localStorage
+   */
+  load(key: string = 'bitebase-state'): boolean {
+    try {
+      const saved = localStorage.getItem(key);
+      if (!saved) {
+        return false;
+      }
+      
+      const serialized = JSON.parse(saved);
+      const loadedState = StateSerializer.deserialize(serialized);
+      
+      // Update session ID and timestamp
+      loadedState.sessionId = this.sessionId;
+      loadedState.lastUpdated = new Date();
+      
+      const oldState = StateSerializer.clone(this.state);
+      this.state = loadedState;
+      
+      // Notify listeners
+      this.notifyListeners({
+        type: 'state_update',
+        payload: { 
+          action: { type: 'LOAD_STATE' as any }, 
+          oldState, 
+          newState: this.state 
+        },
+        timestamp: new Date(),
+        source: 'local',
+        sessionId: this.sessionId
+      });
+      
+      return true;
+    } catch (error) {
+      console.error('Failed to load state:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Export state as JSON
+   */
+  export(): string {
+    const serialized = StateSerializer.serialize(this.state);
+    return JSON.stringify({
+      ...serialized,
+      exportedAt: new Date().toISOString(),
+      version: '1.0.0'
+    }, null, 2);
+  }
+
+  /**
+   * Import state from JSON
+   */
+  import(jsonData: string): void {
+    try {
+      const data = JSON.parse(jsonData);
+      const loadedState = StateSerializer.deserialize(data);
+      
+      // Update session ID and timestamp
+      loadedState.sessionId = this.sessionId;
+      loadedState.lastUpdated = new Date();
+      
+      const oldState = StateSerializer.clone(this.state);
+      this.state = loadedState;
+      
+      // Clear history
+      this.history = [];
+      
+      // Notify listeners
+      this.notifyListeners({
+        type: 'state_update',
+        payload: { 
+          action: { type: 'IMPORT_STATE' as any }, 
+          oldState, 
+          newState: this.state 
+        },
+        timestamp: new Date(),
+        source: 'local',
+        sessionId: this.sessionId
+      });
+    } catch (error) {
+      throw new Error(`Failed to import state: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  }
+
+  /**
+   * Get state statistics
+   */
+  getStats(): StateStats {
+    return {
+      stateSize: StateSerializer.getSize(this.state),
+      historySize: this.history.length,
+      maxHistorySize: this.maxHistorySize,
+      listenerCount: this.listeners.size,
+      sessionId: this.sessionId,
+      lastUpdated: this.state.lastUpdated,
+      autoSaveEnabled: this.autoSaveEnabled,
+      autoSaveInterval: this.autoSaveInterval
+    };
+  }
+
+  /**
+   * Configure auto-save settings
+   */
+  configureAutoSave(enabled: boolean, interval?: number): void {
+    this.autoSaveEnabled = enabled;
+    
+    if (interval !== undefined) {
+      this.autoSaveInterval = interval;
+    }
+    
+    if (enabled) {
+      this.startAutoSave();
+    } else {
+      this.stopAutoSave();
+    }
+  }
+
+  /**
+   * Destroy synchronizer and cleanup
+   */
+  destroy(): void {
+    this.stopAutoSave();
+    this.listeners.clear();
+    this.history = [];
+  }
+
+  // Private methods
+
+  private reducer(state: BiteBaseState, action: StateAction): BiteBaseState {
+    const newState = StateSerializer.clone(state);
+    newState.lastUpdated = new Date();
+    
+    switch (action.type) {
+      // Chat actions
+      case 'CHAT_ADD_MESSAGE':
+        newState.chat.messages.push(action.payload);
+        break;
+      
+      case 'CHAT_UPDATE_MESSAGE':
+        const messageIndex = newState.chat.messages.findIndex(m => m.id === action.payload.id);
+        if (messageIndex !== -1) {
+          newState.chat.messages[messageIndex] = {
+            ...newState.chat.messages[messageIndex],
+            ...action.payload.updates
+          };
+        }
+        break;
+      
+      case 'CHAT_REMOVE_MESSAGE':
+        newState.chat.messages = newState.chat.messages.filter(m => m.id !== action.payload);
+        break;
+      
+      case 'CHAT_CLEAR_MESSAGES':
+        newState.chat.messages = [];
+        break;
+      
+      case 'CHAT_SET_LOADING':
+        newState.chat.isLoading = action.payload;
+        break;
+      
+      case 'CHAT_SET_ERROR':
+        newState.chat.error = action.payload;
+        break;
+      
+      case 'CHAT_UPDATE_SETTINGS':
+        newState.chat.settings = { ...newState.chat.settings, ...action.payload };
+        break;
+      
+      // Lab actions
+      case 'LAB_SET_ACTIVE_DATASET':
+        newState.lab.activeDataset = action.payload;
+        break;
+      
+      case 'LAB_ADD_DATASET':
+        newState.lab.datasets.push(action.payload);
+        break;
+      
+      case 'LAB_UPDATE_DATASET':
+        const datasetIndex = newState.lab.datasets.findIndex(d => d.id === action.payload.id);
+        if (datasetIndex !== -1) {
+          newState.lab.datasets[datasetIndex] = {
+            ...newState.lab.datasets[datasetIndex],
+            ...action.payload.updates
+          };
+        }
+        break;
+      
+      case 'LAB_REMOVE_DATASET':
+        newState.lab.datasets = newState.lab.datasets.filter(d => d.id !== action.payload);
+        break;
+      
+      case 'LAB_SET_ACTIVE_VIEW':
+        newState.lab.activeView = action.payload;
+        break;
+      
+      case 'LAB_ADD_FILTER':
+        newState.lab.filters.push(action.payload);
+        break;
+      
+      case 'LAB_REMOVE_FILTER':
+        newState.lab.filters = newState.lab.filters.filter(f => f.id !== action.payload);
+        break;
+      
+      case 'LAB_SET_SORT':
+        newState.lab.sortConfig = action.payload;
+        break;
+      
+      case 'LAB_SELECT_ROWS':
+        newState.lab.selectedRows = action.payload;
+        break;
+      
+      // Notebook actions
+      case 'NOTEBOOK_SET_ACTIVE_REPORT':
+        newState.notebook.activeReport = action.payload;
+        break;
+      
+      case 'NOTEBOOK_ADD_REPORT':
+        newState.notebook.reports.push(action.payload);
+        break;
+      
+      case 'NOTEBOOK_UPDATE_REPORT':
+        const reportIndex = newState.notebook.reports.findIndex(r => r.id === action.payload.id);
+        if (reportIndex !== -1) {
+          newState.notebook.reports[reportIndex] = {
+            ...newState.notebook.reports[reportIndex],
+            ...action.payload.updates
+          };
+        }
+        break;
+      
+      case 'NOTEBOOK_REMOVE_REPORT':
+        newState.notebook.reports = newState.notebook.reports.filter(r => r.id !== action.payload);
+        break;
+      
+      case 'NOTEBOOK_ADD_CHART':
+        newState.notebook.charts.push(action.payload);
+        break;
+      
+      case 'NOTEBOOK_UPDATE_CHART':
+        const chartIndex = newState.notebook.charts.findIndex(c => c.id === action.payload.id);
+        if (chartIndex !== -1) {
+          newState.notebook.charts[chartIndex] = {
+            ...newState.notebook.charts[chartIndex],
+            ...action.payload.updates
+          };
+        }
+        break;
+      
+      case 'NOTEBOOK_REMOVE_CHART':
+        newState.notebook.charts = newState.notebook.charts.filter(c => c.id !== action.payload);
+        break;
+      
+      // App actions
+      case 'APP_SET_MODE':
+        newState.app.ui.mode = action.payload;
+        break;
+      
+      case 'APP_TOGGLE_CHAT_SIDEBAR':
+        newState.app.ui.chatSidebarOpen = !newState.app.ui.chatSidebarOpen;
+        break;
+      
+      case 'APP_TOGGLE_SIDEBAR':
+        newState.app.ui.sidebarCollapsed = !newState.app.ui.sidebarCollapsed;
+        break;
+      
+      case 'APP_SET_LOADING':
+        newState.app.ui.loading = action.payload;
+        break;
+      
+      case 'APP_ADD_NOTIFICATION':
+        newState.app.ui.notifications.push(action.payload);
+        break;
+      
+      case 'APP_REMOVE_NOTIFICATION':
+        newState.app.ui.notifications = newState.app.ui.notifications.filter(n => n.id !== action.payload);
+        break;
+      
+      case 'APP_OPEN_MODAL':
+        newState.app.ui.modals.push(action.payload);
+        break;
+      
+      case 'APP_CLOSE_MODAL':
+        newState.app.ui.modals = newState.app.ui.modals.filter(m => m.id !== action.payload);
+        break;
+      
+      case 'APP_SET_USER':
+        newState.app.user = action.payload;
+        break;
+      
+      default:
+        console.warn(`Unknown action type: ${(action as any).type}`);
+        return state;
+    }
+    
+    return newState;
+  }
+
+  private addToHistory(oldState: BiteBaseState, newState: BiteBaseState, action: StateAction): void {
+    const diff = StateDiffer.diff(oldState, newState);
+    
+    this.history.push({
+      timestamp: new Date(),
+      action,
+      oldState,
+      newState,
+      diff
+    });
+    
+    // Limit history size
+    if (this.history.length > this.maxHistorySize) {
+      this.history.shift();
+    }
+  }
+
+  private notifyListeners(event: StateSyncEvent): void {
+    this.listeners.forEach(listener => {
+      try {
+        listener(event);
+      } catch (error) {
+        console.error('State listener error:', error);
+      }
+    });
+  }
+
+  private startAutoSave(): void {
+    if (this.autoSaveEnabled && !this.autoSaveTimer) {
+      this.autoSaveTimer = setInterval(() => {
+        this.save();
+      }, this.autoSaveInterval);
+    }
+  }
+
+  private stopAutoSave(): void {
+    if (this.autoSaveTimer) {
+      clearInterval(this.autoSaveTimer);
+      this.autoSaveTimer = null;
+    }
+  }
+
+  private scheduleAutoSave(): void {
+    if (this.autoSaveEnabled) {
+      this.stopAutoSave();
+      this.startAutoSave();
+    }
+  }
+
+  private generateSessionId(): string {
+    return `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  }
+}
+
+// Types
+export type StateListener = (event: StateSyncEvent) => void;
+
+export interface StateHistoryEntry {
+  timestamp: Date;
+  action: StateAction;
+  oldState: BiteBaseState;
+  newState: BiteBaseState;
+  diff: StateDiff;
+}
+
+export interface StateStats {
+  stateSize: number;
+  historySize: number;
+  maxHistorySize: number;
+  listenerCount: number;
+  sessionId: string;
+  lastUpdated: Date;
+  autoSaveEnabled: boolean;
+  autoSaveInterval: number;
+}

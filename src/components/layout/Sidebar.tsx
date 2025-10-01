@@ -1,16 +1,20 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { 
-  FlaskConical, 
-  NotebookPen, 
-  MessageSquare, 
-  Maximize2, 
+import {
+  FlaskConical,
+  NotebookPen,
+  MessageSquare,
+  Maximize2,
   Minimize2,
   Settings,
-  HelpCircle
+  HelpCircle,
+  User,
+  LogOut,
+  ChevronUp
 } from 'lucide-react';
+import { useAuth } from '@/lib/auth/context';
 import type { AppMode, ViewMode } from './AppLayout';
 
 interface SidebarProps {
@@ -22,14 +26,22 @@ interface SidebarProps {
   isChatOpen: boolean;
 }
 
-export function Sidebar({ 
-  appMode, 
-  onModeChange, 
-  viewMode, 
-  onViewModeToggle, 
+export function Sidebar({
+  appMode,
+  onModeChange,
+  viewMode,
+  onViewModeToggle,
   onChatToggle,
-  isChatOpen 
+  isChatOpen
 }: SidebarProps) {
+  const { user, logout } = useAuth();
+  const [showUserMenu, setShowUserMenu] = useState(false);
+
+  const handleLogout = async () => {
+    await logout();
+    setShowUserMenu(false);
+  };
+
   return (
     <div className="w-16 bg-white border-r border-gray-200 flex flex-col items-center py-4">
       {/* Logo */}
@@ -50,7 +62,7 @@ export function Sidebar({
         >
           <FlaskConical className="w-5 h-5" />
         </Button>
-        
+
         <Button
           variant={appMode === 'notebook' ? 'primary' : 'ghost'}
           size="sm"
@@ -73,7 +85,7 @@ export function Sidebar({
         >
           <MessageSquare className="w-5 h-5" />
         </Button>
-        
+
         <Button
           variant="ghost"
           size="sm"
@@ -99,7 +111,7 @@ export function Sidebar({
         >
           <Settings className="w-5 h-5" />
         </Button>
-        
+
         <Button
           variant="ghost"
           size="sm"
@@ -108,6 +120,39 @@ export function Sidebar({
         >
           <HelpCircle className="w-5 h-5" />
         </Button>
+
+        {/* User Menu */}
+        <div className="relative">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-12 h-12 p-0"
+            onClick={() => setShowUserMenu(!showUserMenu)}
+            title={user?.name || 'User Menu'}
+          >
+            <User className="w-5 h-5" />
+          </Button>
+
+          {/* User Dropdown Menu */}
+          {showUserMenu && (
+            <div className="absolute bottom-full left-16 mb-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-2 z-50">
+              <div className="px-4 py-2 border-b border-gray-100">
+                <p className="text-sm font-medium text-gray-900">{user?.name}</p>
+                <p className="text-xs text-gray-500">{user?.email}</p>
+              </div>
+
+              <div className="py-1">
+                <button
+                  onClick={handleLogout}
+                  className="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center"
+                >
+                  <LogOut className="w-4 h-4 mr-3" />
+                  Sign out
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

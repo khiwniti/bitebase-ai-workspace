@@ -14,6 +14,7 @@ import { authMiddleware } from './middleware/auth';
 import { errorHandler } from './middleware/errorHandler';
 import { database } from './database';
 import authRoutes from './routes/auth';
+import errorRoutes from './routes/errors';
 
 // Load environment variables
 dotenv.config();
@@ -100,6 +101,9 @@ async function startServer() {
 
   // Authentication routes
   app.use('/auth', authRoutes);
+
+  // Error reporting routes
+  app.use('/api/errors', errorRoutes);
 
   // Error handling middleware
   app.use(errorHandler);

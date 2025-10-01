@@ -1,1 +1,182 @@
-import { validateState, isValidState, validateDataColumn, validateFilter, validateChart } from '../validation';\nimport { createInitialState, createTestState } from '../initial';\nimport { BiteBaseState } from '../types';\n\ndescribe('State Validation', () => {\n  describe('validateState', () => {\n    it('should validate a correct initial state', () => {\n      const state = createInitialState();\n      const result = validateState(state);\n      \n      expect(result.valid).toBe(true);\n      expect(result.errors).toHaveLength(0);\n    });\n\n    it('should validate a test state', () => {\n      const state = createTestState();\n      const result = validateState(state);\n      \n      expect(result.valid).toBe(true);\n      expect(result.errors).toHaveLength(0);\n    });\n\n    it('should reject state with missing chat section', () => {\n      const state = createInitialState();\n      delete (state as any).chat;\n      \n      const result = validateState(state);\n      \n      expect(result.valid).toBe(false);\n      expect(result.errors.some(e => e.code === 'MISSING_CHAT_STATE')).toBe(true);\n    });\n\n    it('should reject state with invalid chat messages', () => {\n      const state = createInitialState();\n      state.chat.messages = [{ invalid: 'message' } as any];\n      \n      const result = validateState(state);\n      \n      expect(result.valid).toBe(false);\n      expect(result.errors.some(e => e.code === 'INVALID_MESSAGE_ID')).toBe(true);\n    });\n\n    it('should reject state with invalid temperature', () => {\n      const state = createInitialState();\n      state.chat.settings.temperature = 5; // Invalid: should be 0-2\n      \n      const result = validateState(state);\n      \n      expect(result.valid).toBe(false);\n      expect(result.errors.some(e => e.code === 'INVALID_TEMPERATURE')).toBe(true);\n    });\n\n    it('should reject state with invalid mode', () => {\n      const state = createInitialState();\n      state.app.ui.mode = 'invalid' as any;\n      \n      const result = validateState(state);\n      \n      expect(result.valid).toBe(false);\n      expect(result.errors.some(e => e.code === 'INVALID_MODE')).toBe(true);\n    });\n\n    it('should reject state with invalid API endpoint', () => {\n      const state = createInitialState();\n      state.app.settings.apiEndpoint = 'not-a-url';\n      \n      const result = validateState(state);\n      \n      expect(result.valid).toBe(false);\n      expect(result.errors.some(e => e.code === 'INVALID_API_ENDPOINT')).toBe(true);\n    });\n  });\n\n  describe('isValidState', () => {\n    it('should return true for valid state', () => {\n      const state = createInitialState();\n      expect(isValidState(state)).toBe(true);\n    });\n\n    it('should return false for invalid state', () => {\n      const state = createInitialState();\n      delete (state as any).chat;\n      expect(isValidState(state)).toBe(false);\n    });\n  });\n\n  describe('validateDataColumn', () => {\n    it('should validate a correct column', () => {\n      const column = {\n        id: 'test-col',\n        name: 'Test Column',\n        type: 'string',\n        nullable: false,\n        unique: true\n      };\n      \n      const errors = validateDataColumn(column);\n      expect(errors).toHaveLength(0);\n    });\n\n    it('should reject column with missing ID', () => {\n      const column = {\n        name: 'Test Column',\n        type: 'string',\n        nullable: false,\n        unique: true\n      };\n      \n      const errors = validateDataColumn(column);\n      expect(errors.some(e => e.code === 'INVALID_COLUMN_ID')).toBe(true);\n    });\n\n    it('should reject column with invalid type', () => {\n      const column = {\n        id: 'test-col',\n        name: 'Test Column',\n        type: 'invalid-type',\n        nullable: false,\n        unique: true\n      };\n      \n      const errors = validateDataColumn(column);\n      expect(errors.some(e => e.code === 'INVALID_COLUMN_TYPE')).toBe(true);\n    });\n  });\n\n  describe('validateFilter', () => {\n    it('should validate a correct filter', () => {\n      const filter = {\n        id: 'test-filter',\n        column: 'name',\n        operator: 'contains',\n        value: 'test',\n        enabled: true\n      };\n      \n      const errors = validateFilter(filter);\n      expect(errors).toHaveLength(0);\n    });\n\n    it('should reject filter with invalid operator', () => {\n      const filter = {\n        id: 'test-filter',\n        column: 'name',\n        operator: 'invalid-op',\n        value: 'test',\n        enabled: true\n      };\n      \n      const errors = validateFilter(filter);\n      expect(errors.some(e => e.code === 'INVALID_FILTER_OPERATOR')).toBe(true);\n    });\n  });\n\n  describe('validateChart', () => {\n    it('should validate a correct chart', () => {\n      const chart = {\n        id: 'test-chart',\n        name: 'Test Chart',\n        type: 'bar',\n        dataSource: 'test-data',\n        data: []\n      };\n      \n      const errors = validateChart(chart);\n      expect(errors).toHaveLength(0);\n    });\n\n    it('should reject chart with invalid type', () => {\n      const chart = {\n        id: 'test-chart',\n        name: 'Test Chart',\n        type: 'invalid-type',\n        dataSource: 'test-data',\n        data: []\n      };\n      \n      const errors = validateChart(chart);\n      expect(errors.some(e => e.code === 'INVALID_CHART_TYPE')).toBe(true);\n    });\n  });\n});"
+import { validateState, isValidState, validateDataColumn, validateFilter, validateChart } from '../validation';
+import { createInitialState, createTestState } from '../initial';
+import { BiteBaseState } from '../types';
+
+describe('State Validation', () => {
+  describe('validateState', () => {
+    it('should validate a correct initial state', () => {
+      const state = createInitialState();
+      const result = validateState(state);
+      
+      expect(result.valid).toBe(true);
+      expect(result.errors).toHaveLength(0);
+    });
+
+    it('should validate a test state', () => {
+      const state = createTestState();
+      const result = validateState(state);
+      
+      expect(result.valid).toBe(true);
+      expect(result.errors).toHaveLength(0);
+    });
+
+    it('should reject state with missing chat section', () => {
+      const state = createInitialState();
+      delete (state as any).chat;
+      
+      const result = validateState(state);
+      
+      expect(result.valid).toBe(false);
+      expect(result.errors.some(e => e.code === 'MISSING_CHAT_STATE')).toBe(true);
+    });
+
+    it('should reject state with invalid chat messages', () => {
+      const state = createInitialState();
+      state.chat.messages = [{ invalid: 'message' } as any];
+      
+      const result = validateState(state);
+      
+      expect(result.valid).toBe(false);
+      expect(result.errors.some(e => e.code === 'INVALID_MESSAGE_ID')).toBe(true);
+    });
+
+    it('should reject state with invalid temperature', () => {
+      const state = createInitialState();
+      state.chat.settings.temperature = 5; // Invalid: should be 0-2
+      
+      const result = validateState(state);
+      
+      expect(result.valid).toBe(false);
+      expect(result.errors.some(e => e.code === 'INVALID_TEMPERATURE')).toBe(true);
+    });
+
+    it('should reject state with invalid mode', () => {
+      const state = createInitialState();
+      state.app.ui.mode = 'invalid' as any;
+      
+      const result = validateState(state);
+      
+      expect(result.valid).toBe(false);
+      expect(result.errors.some(e => e.code === 'INVALID_MODE')).toBe(true);
+    });
+
+    it('should reject state with invalid API endpoint', () => {
+      const state = createInitialState();
+      state.app.settings.apiEndpoint = 'not-a-url';
+      
+      const result = validateState(state);
+      
+      expect(result.valid).toBe(false);
+      expect(result.errors.some(e => e.code === 'INVALID_API_ENDPOINT')).toBe(true);
+    });
+  });
+
+  describe('isValidState', () => {
+    it('should return true for valid state', () => {
+      const state = createInitialState();
+      expect(isValidState(state)).toBe(true);
+    });
+
+    it('should return false for invalid state', () => {
+      const state = createInitialState();
+      delete (state as any).chat;
+      expect(isValidState(state)).toBe(false);
+    });
+  });
+
+  describe('validateDataColumn', () => {
+    it('should validate a correct column', () => {
+      const column = {
+        id: 'test-col',
+        name: 'Test Column',
+        type: 'string',
+        nullable: false,
+        unique: true
+      };
+      
+      const errors = validateDataColumn(column);
+      expect(errors).toHaveLength(0);
+    });
+
+    it('should reject column with missing ID', () => {
+      const column = {
+        name: 'Test Column',
+        type: 'string',
+        nullable: false,
+        unique: true
+      };
+      
+      const errors = validateDataColumn(column);
+      expect(errors.some(e => e.code === 'INVALID_COLUMN_ID')).toBe(true);
+    });
+
+    it('should reject column with invalid type', () => {
+      const column = {
+        id: 'test-col',
+        name: 'Test Column',
+        type: 'invalid-type',
+        nullable: false,
+        unique: true
+      };
+      
+      const errors = validateDataColumn(column);
+      expect(errors.some(e => e.code === 'INVALID_COLUMN_TYPE')).toBe(true);
+    });
+  });
+
+  describe('validateFilter', () => {
+    it('should validate a correct filter', () => {
+      const filter = {
+        id: 'test-filter',
+        column: 'name',
+        operator: 'contains',
+        value: 'test',
+        enabled: true
+      };
+      
+      const errors = validateFilter(filter);
+      expect(errors).toHaveLength(0);
+    });
+
+    it('should reject filter with invalid operator', () => {
+      const filter = {
+        id: 'test-filter',
+        column: 'name',
+        operator: 'invalid-op',
+        value: 'test',
+        enabled: true
+      };
+      
+      const errors = validateFilter(filter);
+      expect(errors.some(e => e.code === 'INVALID_FILTER_OPERATOR')).toBe(true);
+    });
+  });
+
+  describe('validateChart', () => {
+    it('should validate a correct chart', () => {
+      const chart = {
+        id: 'test-chart',
+        name: 'Test Chart',
+        type: 'bar',
+        dataSource: 'test-data',
+        data: []
+      };
+      
+      const errors = validateChart(chart);
+      expect(errors).toHaveLength(0);
+    });
+
+    it('should reject chart with invalid type', () => {
+      const chart = {
+        id: 'test-chart',
+        name: 'Test Chart',
+        type: 'invalid-type',
+        dataSource: 'test-data',
+        data: []
+      };
+      
+      const errors = validateChart(chart);
+      expect(errors.some(e => e.code === 'INVALID_CHART_TYPE')).toBe(true);
+    });
+  });
+});

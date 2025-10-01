@@ -25,6 +25,8 @@ npm run server:dev       # Backend only
 ### Testing & Quality
 ```bash
 npm test                 # Run all Jest tests
+npm run test:watch       # Run tests in watch mode
+npm run test:graphql     # Run GraphQL-specific tests
 npm run lint             # ESLint validation
 npm run type-check       # TypeScript validation
 ```
@@ -33,12 +35,18 @@ npm run type-check       # TypeScript validation
 ```bash
 npm run db:setup         # Initialize PostgreSQL database
 npm run db:seed          # Seed with Bangkok restaurant data
+npm run db:clear         # Clear all seeded data
 npm run db:test          # Test database connection
+npm run auth:test        # Test authentication endpoints
+npm run graphql:test     # Test GraphQL server setup
 ```
 
 ### Build
 ```bash
 npm run build:full       # Build frontend and backend
+npm run server:build     # Build backend only
+npm run server:start     # Start production server
+npm run server:test      # Test server configuration
 ```
 
 ## Architecture Patterns
@@ -60,6 +68,8 @@ Located in `src/lib/state/` - complex system handling:
 - WebSocket handlers in `server/websocket/`
 - Presence tracking and cursor synchronization
 - Session-based collaborative editing
+- Complex conflict resolution in `src/lib/state/conflict-resolution.ts`
+- Cross-workspace synchronization between Lab and Notebook modes
 
 ### Component Structure
 - **Layout**: `src/components/layout/` - AppLayout, Sidebar, ChatSidebar, WorkspaceArea
@@ -81,7 +91,9 @@ PostgreSQL models for Bangkok F&B market:
 - **Environment**: Comprehensive `.env.example` with database URLs, JWT secrets, API keys
 - **TypeScript**: Strict mode with path mapping (@/ to src/)
 - **Tailwind**: BiteBase brand colors and Bangkok-themed design system
-- **Jest**: Testing with @/ path resolution
+- **Jest**: Testing with @/ path resolution and Next.js integration
+- **Ports**: Frontend (3000), Backend (4000), WebSocket (4001)
+- **Database**: PostgreSQL + Redis with connection pooling
 
 ## Development Notes
 
@@ -90,6 +102,14 @@ PostgreSQL models for Bangkok F&B market:
 - Bangkok timezone (GMT+7) used throughout for analytics
 - Authentication uses JWT with refresh token rotation
 - All currency formatting assumes Thai Baht (THB)
+
+## Performance Optimizations
+
+- **Chart Rendering**: Automatic downsampling for datasets >1000 points using LTTB algorithm
+- **React.memo**: BaseChart and other heavy components memoized to prevent unnecessary re-renders
+- **Progressive Loading**: Large datasets loaded in chunks to maintain UI responsiveness
+- **Hooks**: `useOptimizedChartData`, `useProgressiveData`, `useDebouncedChartUpdate` for efficient rendering
+- **Caching**: Chart data cached with TTL to reduce redundant calculations
 
 ## Testing Strategy
 

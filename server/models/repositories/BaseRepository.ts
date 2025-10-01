@@ -84,7 +84,7 @@ export abstract class BaseRepository<T, CreateInput, UpdateInput> {
         `DELETE FROM ${this.tableName} WHERE id = $1`,
         [id]
       );
-      return result.rowCount > 0;
+      return (result.rowCount ?? 0) > 0;
     } catch (error) {
       console.error(`Error deleting ${this.tableName}:`, error);
       throw error;

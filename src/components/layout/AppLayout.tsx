@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { Sidebar } from './Sidebar';
 import { WorkspaceArea } from './WorkspaceArea';
 import { ChatSidebar } from './ChatSidebar';
+import { ErrorBoundary, WorkspaceErrorFallback, ChatErrorFallback } from '@/components/ui/error-boundary';
 
 export type AppMode = 'lab' | 'notebook';
 export type ViewMode = 'chat-sidebar' | 'full-workspace';

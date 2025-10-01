@@ -14,7 +14,7 @@ import {
   Settings,
   Download
 } from 'lucide-react';
-import { BarChart, LineChart as LineChartComponent, PieChart as PieChartComponent, ChartConfigurator } from '@/components/charts';
+import { ChartContainer } from '@/components/visualizations/ChartContainer';
 
 interface Chart {
   id: string;
@@ -137,8 +137,33 @@ export function ChartGallery({
                 key={chart.id}
                 className="bg-card rounded-lg border border-border p-4 hover:shadow-md transition-shadow group"
               >
-                <div className="aspect-video bg-muted/50 rounded-lg mb-3 flex items-center justify-center">
-                  <BarChart3 className="w-8 h-8 text-muted-foreground" />
+                <div className="aspect-video bg-muted/50 rounded-lg mb-3 overflow-hidden">
+                  {chart.data && chart.data.length > 0 ? (
+                    <ChartContainer
+                      config={{
+                        type: chart.type,
+                        data: chart.data,
+                        options: {
+                          responsive: true,
+                          maintainAspectRatio: false,
+                          plugins: {
+                            legend: { display: false },
+                            title: { display: false }
+                          },
+                          scales: {
+                            x: { display: false },
+                            y: { display: false }
+                          }
+                        }
+                      }}
+                      options={{ height: 150 }}
+                      className="w-full h-full"
+                    />
+                  ) : (
+                    <div className="flex items-center justify-center h-full">
+                      <BarChart3 className="w-8 h-8 text-muted-foreground" />
+                    </div>
+                  )}
                 </div>
                 
                 <div className="flex items-start justify-between mb-3">

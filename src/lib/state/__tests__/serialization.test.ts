@@ -1,1 +1,259 @@
-import { StateSerializer, serialize, deserialize, clone, equals, getSize, StateDiffer } from '../serialization';\nimport { createInitialState, createTestState } from '../initial';\nimport { BiteBaseState } from '../types';\n\ndescribe('State Serialization', () => {\n  describe('StateSerializer', () => {\n    let testState: BiteBaseState;\n\n    beforeEach(() => {\n      testState = createTestState();\n    });\n\n    describe('serialize', () => {\n      it('should serialize state correctly', () => {\n        const serialized = StateSerializer.serialize(testState);\n        \n        expect(serialized).toHaveProperty('data');\n        expect(serialized).toHaveProperty('version');\n        expect(serialized).toHaveProperty('timestamp');\n        expect(serialized).toHaveProperty('checksum');\n        expect(typeof serialized.data).toBe('string');\n        expect(serialized.version).toBe('1.0.0');\n      });\n\n      it('should generate consistent checksums for identical states', () => {\n        const serialized1 = StateSerializer.serialize(testState);\n        const serialized2 = StateSerializer.serialize(testState);\n        \n        expect(serialized1.checksum).toBe(serialized2.checksum);\n      });\n\n      it('should generate different checksums for different states', () => {\n        const state1 = createTestState();\n        const state2 = createInitialState();\n        \n        const serialized1 = StateSerializer.serialize(state1);\n        const serialized2 = StateSerializer.serialize(state2);\n        \n        expect(serialized1.checksum).not.toBe(serialized2.checksum);\n      });\n    });\n\n    describe('deserialize', () => {\n      it('should deserialize state correctly', () => {\n        const serialized = StateSerializer.serialize(testState);\n        const deserialized = StateSerializer.deserialize(serialized);\n        \n        expect(deserialized).toEqual(testState);\n      });\n\n      it('should preserve Date objects', () => {\n        const serialized = StateSerializer.serialize(testState);\n        const deserialized = StateSerializer.deserialize(serialized);\n        \n        expect(deserialized.lastUpdated).toBeInstanceOf(Date);\n        expect(deserialized.chat.messages[0].timestamp).toBeInstanceOf(Date);\n      });\n\n      it('should throw error for corrupted data', () => {\n        const serialized = StateSerializer.serialize(testState);\n        serialized.checksum = 'invalid-checksum';\n        \n        expect(() => {\n          StateSerializer.deserialize(serialized);\n        }).toThrow('Checksum mismatch');\n      });\n\n      it('should throw error for incompatible version', () => {\n        const serialized = StateSerializer.serialize(testState);\n        serialized.version = '999.0.0';\n        \n        expect(() => {\n          StateSerializer.deserialize(serialized);\n        }).toThrow('Incompatible version');\n      });\n    });\n\n    describe('clone', () => {\n      it('should create a deep clone', () => {\n        const cloned = StateSerializer.clone(testState);\n        \n        expect(cloned).toEqual(testState);\n        expect(cloned).not.toBe(testState);\n        expect(cloned.chat).not.toBe(testState.chat);\n        expect(cloned.chat.messages).not.toBe(testState.chat.messages);\n      });\n\n      it('should preserve all nested objects', () => {\n        const cloned = StateSerializer.clone(testState);\n        \n        // Modify original\n        testState.chat.messages.push({\n          id: 'new-message',\n          content: 'New message',\n          role: 'user',\n          timestamp: new Date()\n        });\n        \n        // Clone should not be affected\n        expect(cloned.chat.messages).toHaveLength(1);\n        expect(testState.chat.messages).toHaveLength(2);\n      });\n    });\n\n    describe('equals', () => {\n      it('should return true for identical states', () => {\n        const state1 = createTestState();\n        const state2 = createTestState();\n        \n        expect(StateSerializer.equals(state1, state2)).toBe(true);\n      });\n\n      it('should return false for different states', () => {\n        const state1 = createTestState();\n        const state2 = createInitialState();\n        \n        expect(StateSerializer.equals(state1, state2)).toBe(false);\n      });\n\n      it('should return false when one state is modified', () => {\n        const state1 = createTestState();\n        const state2 = StateSerializer.clone(state1);\n        \n        state2.chat.messages.push({\n          id: 'new-message',\n          content: 'New message',\n          role: 'user',\n          timestamp: new Date()\n        });\n        \n        expect(StateSerializer.equals(state1, state2)).toBe(false);\n      });\n    });\n\n    describe('getSize', () => {\n      it('should return a positive size', () => {\n        const size = StateSerializer.getSize(testState);\n        \n        expect(size).toBeGreaterThan(0);\n        expect(typeof size).toBe('number');\n      });\n\n      it('should return larger size for larger states', () => {\n        const smallState = createInitialState();\n        const largeState = createTestState();\n        \n        // Add more data to large state\n        for (let i = 0; i < 100; i++) {\n          largeState.chat.messages.push({\n            id: `message-${i}`,\n            content: `This is message number ${i} with some content`,\n            role: 'user',\n            timestamp: new Date()\n          });\n        }\n        \n        const smallSize = StateSerializer.getSize(smallState);\n        const largeSize = StateSerializer.getSize(largeState);\n        \n        expect(largeSize).toBeGreaterThan(smallSize);\n      });\n    });\n  });\n\n  describe('Utility functions', () => {\n    it('should export utility functions', () => {\n      expect(typeof serialize).toBe('function');\n      expect(typeof deserialize).toBe('function');\n      expect(typeof clone).toBe('function');\n      expect(typeof equals).toBe('function');\n      expect(typeof getSize).toBe('function');\n    });\n  });\n\n  describe('StateDiffer', () => {\n    describe('diff', () => {\n      it('should detect no changes for identical states', () => {\n        const state1 = createTestState();\n        const state2 = StateSerializer.clone(state1);\n        \n        const diff = StateDiffer.diff(state1, state2);\n        \n        expect(diff.changes).toHaveLength(0);\n        expect(diff.oldChecksum).toBe(diff.newChecksum);\n      });\n\n      it('should detect added properties', () => {\n        const state1 = createInitialState();\n        const state2 = StateSerializer.clone(state1);\n        \n        state2.chat.messages.push({\n          id: 'new-message',\n          content: 'New message',\n          role: 'user',\n          timestamp: new Date()\n        });\n        \n        const diff = StateDiffer.diff(state1, state2);\n        \n        expect(diff.changes.length).toBeGreaterThan(0);\n        expect(diff.changes.some(c => c.type === 'add')).toBe(true);\n      });\n\n      it('should detect changed properties', () => {\n        const state1 = createTestState();\n        const state2 = StateSerializer.clone(state1);\n        \n        state2.chat.currentModel = 'different-model';\n        \n        const diff = StateDiffer.diff(state1, state2);\n        \n        expect(diff.changes.length).toBeGreaterThan(0);\n        expect(diff.changes.some(c => c.type === 'change' && c.path === 'chat.currentModel')).toBe(true);\n      });\n\n      it('should detect removed properties', () => {\n        const state1 = createTestState();\n        const state2 = StateSerializer.clone(state1);\n        \n        state2.chat.messages = [];\n        \n        const diff = StateDiffer.diff(state1, state2);\n        \n        expect(diff.changes.length).toBeGreaterThan(0);\n        expect(diff.changes.some(c => c.type === 'remove')).toBe(true);\n      });\n    });\n\n    describe('applyDiff', () => {\n      it('should apply changes correctly', () => {\n        const state1 = createTestState();\n        const state2 = StateSerializer.clone(state1);\n        \n        state2.chat.currentModel = 'new-model';\n        state2.app.ui.mode = 'notebook';\n        \n        const diff = StateDiffer.diff(state1, state2);\n        const appliedState = StateDiffer.applyDiff(state1, diff);\n        \n        expect(appliedState.chat.currentModel).toBe('new-model');\n        expect(appliedState.app.ui.mode).toBe('notebook');\n      });\n\n      it('should not modify original state', () => {\n        const state1 = createTestState();\n        const state2 = StateSerializer.clone(state1);\n        \n        state2.chat.currentModel = 'new-model';\n        \n        const diff = StateDiffer.diff(state1, state2);\n        const originalModel = state1.chat.currentModel;\n        \n        StateDiffer.applyDiff(state1, diff);\n        \n        expect(state1.chat.currentModel).toBe(originalModel);\n      });\n    });\n  });\n});"
+import { StateSerializer, serialize, deserialize, clone, equals, getSize, StateDiffer } from '../serialization';
+import { createInitialState, createTestState } from '../initial';
+import { BiteBaseState } from '../types';
+
+describe('State Serialization', () => {
+  describe('StateSerializer', () => {
+    let testState: BiteBaseState;
+
+    beforeEach(() => {
+      testState = createTestState();
+    });
+
+    describe('serialize', () => {
+      it('should serialize state correctly', () => {
+        const serialized = StateSerializer.serialize(testState);
+        
+        expect(serialized).toHaveProperty('data');
+        expect(serialized).toHaveProperty('version');
+        expect(serialized).toHaveProperty('timestamp');
+        expect(serialized).toHaveProperty('checksum');
+        expect(typeof serialized.data).toBe('string');
+        expect(serialized.version).toBe('1.0.0');
+      });
+
+      it('should generate consistent checksums for identical states', () => {
+        const serialized1 = StateSerializer.serialize(testState);
+        const serialized2 = StateSerializer.serialize(testState);
+        
+        expect(serialized1.checksum).toBe(serialized2.checksum);
+      });
+
+      it('should generate different checksums for different states', () => {
+        const state1 = createTestState();
+        const state2 = createInitialState();
+        
+        const serialized1 = StateSerializer.serialize(state1);
+        const serialized2 = StateSerializer.serialize(state2);
+        
+        expect(serialized1.checksum).not.toBe(serialized2.checksum);
+      });
+    });
+
+    describe('deserialize', () => {
+      it('should deserialize state correctly', () => {
+        const serialized = StateSerializer.serialize(testState);
+        const deserialized = StateSerializer.deserialize(serialized);
+        
+        expect(deserialized).toEqual(testState);
+      });
+
+      it('should preserve Date objects', () => {
+        const serialized = StateSerializer.serialize(testState);
+        const deserialized = StateSerializer.deserialize(serialized);
+        
+        expect(deserialized.lastUpdated).toBeInstanceOf(Date);
+        expect(deserialized.chat.messages[0].timestamp).toBeInstanceOf(Date);
+      });
+
+      it('should throw error for corrupted data', () => {
+        const serialized = StateSerializer.serialize(testState);
+        serialized.checksum = 'invalid-checksum';
+        
+        expect(() => {
+          StateSerializer.deserialize(serialized);
+        }).toThrow('Checksum mismatch');
+      });
+
+      it('should throw error for incompatible version', () => {
+        const serialized = StateSerializer.serialize(testState);
+        serialized.version = '999.0.0';
+        
+        expect(() => {
+          StateSerializer.deserialize(serialized);
+        }).toThrow('Incompatible version');
+      });
+    });
+
+    describe('clone', () => {
+      it('should create a deep clone', () => {
+        const cloned = StateSerializer.clone(testState);
+        
+        expect(cloned).toEqual(testState);
+        expect(cloned).not.toBe(testState);
+        expect(cloned.chat).not.toBe(testState.chat);
+        expect(cloned.chat.messages).not.toBe(testState.chat.messages);
+      });
+
+      it('should preserve all nested objects', () => {
+        const cloned = StateSerializer.clone(testState);
+        
+        // Modify original
+        testState.chat.messages.push({
+          id: 'new-message',
+          content: 'New message',
+          role: 'user',
+          timestamp: new Date()
+        });
+        
+        // Clone should not be affected
+        expect(cloned.chat.messages).toHaveLength(1);
+        expect(testState.chat.messages).toHaveLength(2);
+      });
+    });
+
+    describe('equals', () => {
+      it('should return true for identical states', () => {
+        const state1 = createTestState();
+        const state2 = createTestState();
+        
+        expect(StateSerializer.equals(state1, state2)).toBe(true);
+      });
+
+      it('should return false for different states', () => {
+        const state1 = createTestState();
+        const state2 = createInitialState();
+        
+        expect(StateSerializer.equals(state1, state2)).toBe(false);
+      });
+
+      it('should return false when one state is modified', () => {
+        const state1 = createTestState();
+        const state2 = StateSerializer.clone(state1);
+        
+        state2.chat.messages.push({
+          id: 'new-message',
+          content: 'New message',
+          role: 'user',
+          timestamp: new Date()
+        });
+        
+        expect(StateSerializer.equals(state1, state2)).toBe(false);
+      });
+    });
+
+    describe('getSize', () => {
+      it('should return a positive size', () => {
+        const size = StateSerializer.getSize(testState);
+        
+        expect(size).toBeGreaterThan(0);
+        expect(typeof size).toBe('number');
+      });
+
+      it('should return larger size for larger states', () => {
+        const smallState = createInitialState();
+        const largeState = createTestState();
+        
+        // Add more data to large state
+        for (let i = 0; i < 100; i++) {
+          largeState.chat.messages.push({
+            id: `message-${i}`,
+            content: `This is message number ${i} with some content`,
+            role: 'user',
+            timestamp: new Date()
+          });
+        }
+        
+        const smallSize = StateSerializer.getSize(smallState);
+        const largeSize = StateSerializer.getSize(largeState);
+        
+        expect(largeSize).toBeGreaterThan(smallSize);
+      });
+    });
+  });
+
+  describe('Utility functions', () => {
+    it('should export utility functions', () => {
+      expect(typeof serialize).toBe('function');
+      expect(typeof deserialize).toBe('function');
+      expect(typeof clone).toBe('function');
+      expect(typeof equals).toBe('function');
+      expect(typeof getSize).toBe('function');
+    });
+  });
+
+  describe('StateDiffer', () => {
+    describe('diff', () => {
+      it('should detect no changes for identical states', () => {
+        const state1 = createTestState();
+        const state2 = StateSerializer.clone(state1);
+        
+        const diff = StateDiffer.diff(state1, state2);
+        
+        expect(diff.changes).toHaveLength(0);
+        expect(diff.oldChecksum).toBe(diff.newChecksum);
+      });
+
+      it('should detect added properties', () => {
+        const state1 = createInitialState();
+        const state2 = StateSerializer.clone(state1);
+        
+        state2.chat.messages.push({
+          id: 'new-message',
+          content: 'New message',
+          role: 'user',
+          timestamp: new Date()
+        });
+        
+        const diff = StateDiffer.diff(state1, state2);
+        
+        expect(diff.changes.length).toBeGreaterThan(0);
+        expect(diff.changes.some(c => c.type === 'add')).toBe(true);
+      });
+
+      it('should detect changed properties', () => {
+        const state1 = createTestState();
+        const state2 = StateSerializer.clone(state1);
+        
+        state2.chat.currentModel = 'different-model';
+        
+        const diff = StateDiffer.diff(state1, state2);
+        
+        expect(diff.changes.length).toBeGreaterThan(0);
+        expect(diff.changes.some(c => c.type === 'change' && c.path === 'chat.currentModel')).toBe(true);
+      });
+
+      it('should detect removed properties', () => {
+        const state1 = createTestState();
+        const state2 = StateSerializer.clone(state1);
+        
+        state2.chat.messages = [];
+        
+        const diff = StateDiffer.diff(state1, state2);
+        
+        expect(diff.changes.length).toBeGreaterThan(0);
+        expect(diff.changes.some(c => c.type === 'remove')).toBe(true);
+      });
+    });
+
+    describe('applyDiff', () => {
+      it('should apply changes correctly', () => {
+        const state1 = createTestState();
+        const state2 = StateSerializer.clone(state1);
+        
+        state2.chat.currentModel = 'new-model';
+        state2.app.ui.mode = 'notebook';
+        
+        const diff = StateDiffer.diff(state1, state2);
+        const appliedState = StateDiffer.applyDiff(state1, diff);
+        
+        expect(appliedState.chat.currentModel).toBe('new-model');
+        expect(appliedState.app.ui.mode).toBe('notebook');
+      });
+
+      it('should not modify original state', () => {
+        const state1 = createTestState();
+        const state2 = StateSerializer.clone(state1);
+        
+        state2.chat.currentModel = 'new-model';
+        
+        const diff = StateDiffer.diff(state1, state2);
+        const originalModel = state1.chat.currentModel;
+        
+        StateDiffer.applyDiff(state1, diff);
+        
+        expect(state1.chat.currentModel).toBe(originalModel);
+      });
+    });
+  });
+});
