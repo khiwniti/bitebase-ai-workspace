@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BiteBase Intelligence - Demo Page Wireframe</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f8f9fa;
+            color: #333;
+        }
+        
+        .demo-container {
+            min-height: 100vh;
+            background: white;
+        }
+        
+        .component {
+            border: 2px solid #e2e8f0;
+            background: #f8fafc;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+        
+        .component:hover {
+            border-color: #3b82f6;
+            background: #eff6ff;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        
+        .component-label {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            background: #3b82f6;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            z-index: 10;
+        }
+        
+        .component-details {
+            position: absolute;
+            bottom: 8px;
+            left: 8px;
+            right: 8px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            border: 1px solid #e2e8f0;
+        }
+        
+        .component:hover .component-details {
+            opacity: 1;
+        }
+        
+        /* Hero Section */
+        .hero-section {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            color: white;
+            padding: 80px 20px;
+            text-align: center;
+        }
+        
+        .hero-content {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .hero-title {
+            font-size: 48px;
+            font-weight: 700;
+            margin-bottom: 16px;
+        }
+        
+        .hero-subtitle {
+            font-size: 20px;
+            opacity: 0.9;
+            margin-bottom: 32px;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 24px;
+            max-width: 600px;
+            margin: 0 auto 40px;
+        }
+        
+        .stat-item {
+            text-align: center;
+        }
+        
+        .stat-number {
+            font-size: 36px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        
+        .stat-label {
+            font-size: 14px;
+            opacity: 0.8;
+        }
+        
+        .hero-buttons {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+        }
+        
+        .btn {
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: none;
+            font-size: 16px;
+        }
+        
+        .btn-primary {
+            background: white;
+            color: #3b82f6;
+        }
+        
+        .btn-secondary {
+            background: transparent;
+            color: white;
+            border: 2px solid white;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        
+        /* Navigation Tabs */
+        .tabs-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+        
+        .tabs-list {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 8px;
+            margin-bottom: 40px;
+            background: #f1f5f9;
+            padding: 8px;
+            border-radius: 12px;
+        }
+        
+        .tab-button {
+            padding: 12px 8px;
+            border: none;
+            background: transparent;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+            text-align: center;
+        }
+        
+        .tab-button.active {
+            background: white;
+            color: #3b82f6;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        /* Overview Tab */
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 24px;
+            margin-bottom: 40px;
+        }
+        
+        .feature-card {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            border: 1px solid #e2e8f0;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .feature-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        
+        .feature-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+        
+        .feature-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 24px;
+        }
+        
+        .feature-badge {
+            background: #10b981;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        
+        .feature-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1f2937;
+            margin-bottom: 8px;
+        }
+        
+        .feature-description {
+            color: #6b7280;
+            margin-bottom: 16px;
+            font-size: 14px;
+        }
+        
+        .capability-list {
+            space-y: 8px;
+        }
+        
+        .capability-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            color: #6b7280;
+            margin-bottom: 8px;
+        }
+        
+        .capability-check {
+            color: #10b981;
+        }
+        
+        .explore-btn {
+            width: 100%;
+            padding: 12px;
+            background: #f1f5f9;
+            border: none;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        
+        .explore-btn:hover {
+            background: #e2e8f0;
+        }
+        
+        /* Quick Start Guide */
+        .quick-start-card {
+            background: white;
+            border-radius: 12px;
+            padding: 32px;
+            border: 1px solid #e2e8f0;
+            margin-bottom: 40px;
+        }
+        
+        .card-title {
+            font-size: 24px;
+            font-weight: 600;
+            color: #1f2937;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .card-description {
+            color: #6b7280;
+            margin-bottom: 24px;
+        }
+        
+        .steps-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+        }
+        
+        .step-item {
+            text-align: center;
+            padding: 20px;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+        }
+        
+        .step-number {
+            width: 32px;
+            height: 32px;
+            background: #3b82f6;
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 12px;
+            font-weight: 600;
+        }
+        
+        .step-title {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #1f2937;
+        }
+        
+        .step-description {
+            font-size: 12px;
+            color: #6b7280;
+        }
+        
+        /* Technology Stack */
+        .tech-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+        }
+        
+        .tech-item {
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .tech-icon {
+            width: 48px;
+            height: 48px;
+            background: #f1f5f9;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 12px;
+            font-size: 24px;
+        }
+        
+        .tech-name {
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: #1f2937;
+        }
+        
+        .tech-description {
+            font-size: 12px;
+            color: #6b7280;
+        }
+        
+        /* Demo Sections */
+        .demo-section {
+            background: white;
+            border-radius: 12px;
+            padding: 32px;
+            border: 1px solid #e2e8f0;
+            min-height: 400px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .demo-placeholder {
+            text-align: center;
+            color: #6b7280;
+        }
+        
+        .demo-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+        
+        .demo-title {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        
+        .demo-description {
+            font-size: 14px;
+            color: #6b7280;
+        }
+        
+        /* Footer */
+        .footer {
+            background: #1f2937;
+            color: white;
+            padding: 48px 20px 24px;
+            margin-top: 80px;
+        }
+        
+        .footer-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 32px;
+            margin-bottom: 32px;
+        }
+        
+        .footer-column h4 {
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+        
+        .footer-column ul {
+            list-style: none;
+        }
+        
+        .footer-column li {
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: #9ca3af;
+        }
+        
+        .footer-bottom {
+            text-align: center;
+            padding-top: 32px;
+            border-top: 1px solid #374151;
+            font-size: 14px;
+            color: #9ca3af;
+        }
+        
+        .info-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #fef2f2;
+            border: 2px solid #fecaca;
+            border-radius: 8px;
+            padding: 16px;
+            max-width: 300px;
+            display: none;
+            z-index: 1000;
+        }
+        
+        .info-panel.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="demo-container">
+        <!-- Hero Section -->
+        <div class="hero-section component">
+            <div class="component-label">HeroSection</div>
+            <div class="component-details">
+                Main hero section with branding, stats, and call-to-action buttons
+            </div>
+            <div class="hero-content">
+                <div style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 16px;">
+                    <div style="width: 48px; height: 48px; background: rgba(255, 255, 255, 0.2); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px;">✨</div>
+                    <h1 class="hero-title">BiteBase Intelligence</h1>
+                </div>
+                <p class="hero-subtitle">AI-Powered Bangkok F&B Analytics Platform</p>
+                
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <div class="stat-number">6</div>
+                        <div class="stat-label">Features</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-number">24</div>
+                        <div class="stat-label">Capabilities</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-number">6</div>
+                        <div class="stat-label">Components</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-number">100%</div>
+                        <div class="stat-label">Complete</div>
+                    </div>
+                </div>
+                
+                <div class="hero-buttons">
+                    <button class="btn btn-primary">▶️ Try Live Demo</button>
+                    <button class="btn btn-secondary">📚 View Tutorials</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="tabs-container">
+            <div class="tabs-list component">
+                <div class="component-label">NavigationTabs</div>
+                <div class="component-details">
+                    Tab navigation for different demo sections
+                </div>
+                <button class="tab-button active" onclick="switchTab('overview')">Overview</button>
+                <button class="tab-button" onclick="switchTab('ai-workflow')">AI Workflow</button>
+                <button class="tab-button" onclick="switchTab('analytics')">Analytics</button>
+                <button class="tab-button" onclick="switchTab('data')">Sample Data</button>
+                <button class="tab-button" onclick="switchTab('workspace')">Workspace</button>
+                <button class="tab-button" onclick="switchTab('tutorials')">Tutorials</button>
+                <button class="tab-button" onclick="switchTab('docs')">Documentation</button>
+            </div>
+
+            <!-- Overview Tab Content -->
+            <div id="overview" class="tab-content active">
+                <!-- Features Grid -->
+                <div class="features-grid component">
+                    <div class="component-label">FeatureShowcase</div>
+                    <div class="component-details">
+                        Interactive grid showcasing all platform features with capabilities
+                    </div>
+                    
+                    <!-- AI Workflow Feature -->
+                    <div class="feature-card">
+                        <div class="feature-header">
+                            <div class="feature-icon" style="background: linear-gradient(135deg, #a855f7, #ec4899);">✨</div>
+                            <div class="feature-badge">✓ Complete</div>
+                        </div>
+                        <h3 class="feature-title">AI-Powered Workflow</h3>
+                        <p class="feature-description">Natural language to visualization pipeline with intelligent chart recommendations</p>
+                        <div class="capability-list">
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Natural language query processing</span>
+                            </div>
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Intelligent chart type selection</span>
+                            </div>
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Real-time component generation</span>
+                            </div>
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Context-aware recommendations</span>
+                            </div>
+                        </div>
+                        <button class="explore-btn">Explore Feature →</button>
+                    </div>
+
+                    <!-- Sample Data Feature -->
+                    <div class="feature-card">
+                        <div class="feature-header">
+                            <div class="feature-icon" style="background: linear-gradient(135deg, #3b82f6, #06b6d4);">🗄️</div>
+                            <div class="feature-badge">✓ Complete</div>
+                        </div>
+                        <h3 class="feature-title">Bangkok F&B Dataset</h3>
+                        <p class="feature-description">Comprehensive sample data with restaurants, menus, transactions, and reviews</p>
+                        <div class="capability-list">
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Realistic Bangkok restaurant data</span>
+                            </div>
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Seasonal and weather patterns</span>
+                            </div>
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Multi-language support (Thai/English)</span>
+                            </div>
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Cultural authenticity</span>
+                            </div>
+                        </div>
+                        <button class="explore-btn">Explore Feature →</button>
+                    </div>
+
+                    <!-- Analytics Feature -->
+                    <div class="feature-card">
+                        <div class="feature-header">
+                            <div class="feature-icon" style="background: linear-gradient(135deg, #10b981, #059669);">📊</div>
+                            <div class="feature-badge">✓ Complete</div>
+                        </div>
+                        <h3 class="feature-title">4Ps Analytics Framework</h3>
+                        <p class="feature-description">Product, Place, Price, Promotion analysis for Bangkok F&B industry</p>
+                        <div class="capability-list">
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Menu performance analysis</span>
+                            </div>
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Geographic distribution insights</span>
+                            </div>
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Revenue optimization</span>
+                            </div>
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Customer segmentation</span>
+                            </div>
+                        </div>
+                        <button class="explore-btn">Explore Feature →</button>
+                    </div>
+
+                    <!-- Chat Interface Feature -->
+                    <div class="feature-card">
+                        <div class="feature-header">
+                            <div class="feature-icon" style="background: linear-gradient(135deg, #f97316, #ef4444);">💬</div>
+                            <div class="feature-badge">✓ Complete</div>
+                        </div>
+                        <h3 class="feature-title">AI Chat Interface</h3>
+                        <p class="feature-description">Conversational interface with automatic visualization generation</p>
+                        <div class="capability-list">
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Natural language understanding</span>
+                            </div>
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Context-aware responses</span>
+                            </div>
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Automatic chart generation</span>
+                            </div>
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Multi-turn conversations</span>
+                            </div>
+                        </div>
+                        <button class="explore-btn">Explore Feature →</button>
+                    </div>
+
+                    <!-- Workspace Feature -->
+                    <div class="feature-card">
+                        <div class="feature-header">
+                            <div class="feature-icon" style="background: linear-gradient(135deg, #6366f1, #8b5cf6);">🏗️</div>
+                            <div class="feature-badge">✓ Complete</div>
+                        </div>
+                        <h3 class="feature-title">Interactive Workspace</h3>
+                        <p class="feature-description">Collaborative workspace with drag-and-drop component management</p>
+                        <div class="capability-list">
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Drag-and-drop interface</span>
+                            </div>
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Real-time synchronization</span>
+                            </div>
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Component management</span>
+                            </div>
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Export capabilities</span>
+                            </div>
+                        </div>
+                        <button class="explore-btn">Explore Feature →</button>
+                    </div>
+
+                    <!-- Generative UI Feature -->
+                    <div class="feature-card">
+                        <div class="feature-header">
+                            <div class="feature-icon" style="background: linear-gradient(135deg, #eab308, #f97316);">⚡</div>
+                            <div class="feature-badge">✓ Complete</div>
+                        </div>
+                        <h3 class="feature-title">Generative UI Pipeline</h3>
+                        <p class="feature-description">Advanced pipeline for generating interactive UI components from text</p>
+                        <div class="capability-list">
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Component specification generation</span>
+                            </div>
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Chart type recommendation</span>
+                            </div>
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>Data query generation</span>
+                            </div>
+                            <div class="capability-item">
+                                <span class="capability-check">✓</span>
+                                <span>React component rendering</span>
+                            </div>
+                        </div>
+                        <button class="explore-btn">Explore Feature →</button>
+                    </div>
+                </div>
+
+                <!-- Quick Start Guide -->
+                <div class="quick-start-card component">
+                    <div class="component-label">QuickStartGuide</div>
+                    <div class="component-details">
+                        Step-by-step guide for getting started with the platform
+                    </div>
+                    <h3 class="card-title">
+                        <span>🎯</span>
+                        Quick Start Guide
+                    </h3>
+                    <p class="card-description">Get up and running with BiteBase Intelligence in minutes</p>
+                    <div class="steps-grid">
+                        <div class="step-item">
+                            <div class="step-number">1</div>
+                            <h4 class="step-title">Load Sample Data</h4>
+                            <p class="step-description">Start with Bangkok F&B dataset</p>
+                        </div>
+                        <div class="step-item">
+                            <div class="step-number">2</div>
+                            <h4 class="step-title">Try AI Chat</h4>
+                            <p class="step-description">Ask questions in natural language</p>
+                        </div>
+                        <div class="step-item">
+                            <div class="step-number">3</div>
+                            <h4 class="step-title">Explore Analytics</h4>
+                            <p class="step-description">Dive into 4Ps framework</p>
+                        </div>
+                        <div class="step-item">
+                            <div class="step-number">4</div>
+                            <h4 class="step-title">Build Workspace</h4>
+                            <p class="step-description">Create interactive dashboards</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Technology Stack -->
+                <div class="quick-start-card component">
+                    <div class="component-label">TechnologyStack</div>
+                    <div class="component-details">
+                        Overview of technologies used in the platform
+                    </div>
+                    <h3 class="card-title">Technology Stack</h3>
+                    <p class="card-description">Built with modern technologies for performance and scalability</p>
+                    <div class="tech-grid">
+                        <div class="tech-item">
+                            <div class="tech-icon" style="background: #dbeafe; color: #3b82f6;">🌐</div>
+                            <h4 class="tech-name">Next.js 14</h4>
+                            <p class="tech-description">React Framework</p>
+                        </div>
+                        <div class="tech-item">
+                            <div class="tech-icon" style="background: #f3e8ff; color: #8b5cf6;">⚡</div>
+                            <h4 class="tech-name">TypeScript</h4>
+                            <p class="tech-description">Type Safety</p>
+                        </div>
+                        <div class="tech-item">
+                            <div class="tech-icon" style="background: #dcfce7; color: #10b981;">📊</div>
+                            <h4 class="tech-name">Recharts</h4>
+                            <p class="tech-description">Visualizations</p>
+                        </div>
+                        <div class="tech-item">
+                            <div class="tech-icon" style="background: #fed7aa; color: #f97316;">👥</div>
+                            <h4 class="tech-name">Tailwind CSS</h4>
+                            <p class="tech-description">Styling</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Other Tab Contents (Placeholders) -->
+            <div id="ai-workflow" class="tab-content">
+                <div class="demo-section component">
+                    <div class="component-label">AIWorkflowDemo</div>
+                    <div class="component-details">
+                        Interactive demonstration of AI-powered workflow features
+                    </div>
+                    <div class="demo-placeholder">
+                        <div class="demo-icon">🤖</div>
+                        <div class="demo-title">AI Workflow Demo</div>
+                        <div class="demo-description">Natural language to visualization pipeline</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="analytics" class="tab-content">
+                <div class="demo-section component">
+                    <div class="component-label">FourPsDashboard</div>
+                    <div class="component-details">
+                        Complete 4Ps analytics framework demonstration
+                    </div>
+                    <div class="demo-placeholder">
+                        <div class="demo-icon">📈</div>
+                        <div class="demo-title">4Ps Analytics</div>
+                        <div class="demo-description">Product, Place, Price, Promotion analysis</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="data" class="tab-content">
+                <div class="demo-section component">
+                    <div class="component-label">SampleDataDemo</div>
+                    <div class="component-details">
+                        Bangkok F&B dataset exploration and visualization
+                    </div>
+                    <div class="demo-placeholder">
+                        <div class="demo-icon">🗄️</div>
+                        <div class="demo-title">Sample Data Explorer</div>
+                        <div class="demo-description">Comprehensive Bangkok restaurant dataset</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="workspace" class="tab-content">
+                <div class="demo-section component">
+                    <div class="component-label">IntegratedWorkspace</div>
+                    <div class="component-details">
+                        Interactive workspace with drag-and-drop functionality
+                    </div>
+                    <div class="demo-placeholder">
+                        <div class="demo-icon">🎨</div>
+                        <div class="demo-title">Interactive Workspace</div>
+                        <div class="demo-description">Build custom dashboards and reports</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tutorials" class="tab-content">
+                <div class="demo-section component">
+                    <div class="component-label">TutorialManager</div>
+                    <div class="component-details">
+                        Interactive tutorials and learning resources
+                    </div>
+                    <div class="demo-placeholder">
+                        <div class="demo-icon">📚</div>
+                        <div class="demo-title">Interactive Tutorials</div>
+                        <div class="demo-description">Step-by-step learning guides</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="docs" class="tab-content">
+                <div class="demo-section component">
+                    <div class="component-label">DocumentationSystem</div>
+                    <div class="component-details">
+                        Complete documentation and API reference
+                    </div>
+                    <div class="demo-placeholder">
+                        <div class="demo-icon">📖</div>
+                        <div class="demo-title">Documentation</div>
+                        <div class="demo-description">API reference and developer guides</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="footer component">
+            <div class="component-label">Footer</div>
+            <div class="component-details">
+                Site footer with links, resources, and technology information
+            </div>
+            <div class="footer-content">
+                <div class="footer-column">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px;">
+                        <span style="font-size: 24px;">✨</span>
+                        <span style="font-size: 18px; font-weight: 600;">BiteBase Intelligence</span>
+                    </div>
+                    <p style="color: #9ca3af; font-size: 14px; line-height: 1.5;">
+                        AI-powered analytics platform for Bangkok's F&B industry. 
+                        Transform your restaurant data into actionable insights.
+                    </p>
+                </div>
+                <div class="footer-column">
+                    <h4>Features</h4>
+                    <ul>
+                        <li>AI Workflow</li>
+                        <li>4Ps Analytics</li>
+                        <li>Sample Data</li>
+                        <li>Interactive Workspace</li>
+                    </ul>
+                </div>
+                <div class="footer-column">
+                    <h4>Resources</h4>
+                    <ul>
+                        <li>Documentation</li>
+                        <li>Tutorials</li>
+                        <li>API Reference</li>
+                        <li>Support</li>
+                    </ul>
+                </div>
+                <div class="footer-column">
+                    <h4>Technology</h4>
+                    <ul>
+                        <li>Next.js 14</li>
+                        <li>TypeScript</li>
+                        <li>Tailwind CSS</li>
+                        <li>Recharts</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2024 BiteBase Intelligence. Built for Bangkok F&B industry analysis.</p>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Info Panel -->
+    <div class="info-panel" id="infoPanel">
+        <h3 style="margin-bottom: 8px; font-weight: 600;">🎪 Demo Page Wireframe</h3>
+        <p style="font-size: 14px; line-height: 1.5; color: #6b7280;">
+            This is the comprehensive demo page featuring:<br><br>
+            • <strong>Hero Section</strong>: Platform overview and stats<br>
+            • <strong>Feature Showcase</strong>: Interactive feature cards<br>
+            • <strong>Quick Start Guide</strong>: Step-by-step tutorials<br>
+            • <strong>Technology Stack</strong>: Tech overview<br>
+            • <strong>Tab Navigation</strong>: Multiple demo sections<br><br>
+            Click tabs to explore different demo sections!
+        </p>
+    </div>
+
+    <script>
+        // Show info panel on load
+        setTimeout(() => {
+            document.getElementById('infoPanel').classList.add('show');
+        }, 500);
+
+        // Hide info panel after 10 seconds
+        setTimeout(() => {
+            document.getElementById('infoPanel').classList.remove('show');
+        }, 10000);
+
+        // Tab switching functionality
+        function switchTab(tabName) {
+            // Hide all tab contents
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            
+            // Remove active class from all tab buttons
+            document.querySelectorAll('.tab-button').forEach(button => {
+                button.classList.remove('active');
+            });
+            
+            // Show selected tab content
+            document.getElementById(tabName).classList.add('active');
+            
+            // Add active class to clicked button
+            event.target.classList.add('active');
+        }
+
+        // Add click interactions to feature cards
+        document.querySelectorAll('.feature-card').forEach(card => {
+            card.addEventListener('click', function() {
+                alert('This would open the detailed feature demonstration!');
+            });
+        });
+    </script>
+</body>
+</html>

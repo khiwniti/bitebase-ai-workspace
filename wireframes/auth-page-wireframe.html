@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BiteBase Intelligence - Auth Page Wireframe</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .auth-container {
+            max-width: 400px;
+            width: 100%;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        
+        .component {
+            border: 2px solid #e2e8f0;
+            background: #f8fafc;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+        
+        .component:hover {
+            border-color: #3b82f6;
+            background: #eff6ff;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        
+        .component-label {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            background: #3b82f6;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            z-index: 10;
+        }
+        
+        .component-details {
+            position: absolute;
+            bottom: 8px;
+            left: 8px;
+            right: 8px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            border: 1px solid #e2e8f0;
+        }
+        
+        .component:hover .component-details {
+            opacity: 1;
+        }
+        
+        .auth-header {
+            padding: 32px;
+            text-align: center;
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            color: white;
+        }
+        
+        .logo {
+            width: 60px;
+            height: 60px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            margin: 0 auto 16px;
+        }
+        
+        .auth-title {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        
+        .auth-subtitle {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .auth-forms {
+            padding: 32px;
+            background: white;
+        }
+        
+        .auth-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 24px;
+            background: #f1f5f9;
+            padding: 4px;
+            border-radius: 8px;
+        }
+        
+        .tab-button {
+            flex: 1;
+            padding: 8px;
+            border: none;
+            background: transparent;
+            border-radius: 6px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .tab-button.active {
+            background: white;
+            color: #3b82f6;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-label {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+            color: #374151;
+            margin-bottom: 8px;
+        }
+        
+        .form-input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+        
+        .form-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+        
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .checkbox {
+            width: 16px;
+            height: 16px;
+            border: 2px solid #d1d5db;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .checkbox.checked {
+            background: #3b82f6;
+            border-color: #3b82f6;
+            color: white;
+        }
+        
+        .form-link {
+            font-size: 14px;
+            color: #3b82f6;
+            text-decoration: none;
+            font-weight: 500;
+        }
+        
+        .form-link:hover {
+            text-decoration: underline;
+        }
+        
+        .submit-button {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .submit-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        
+        .divider {
+            text-align: center;
+            margin: 24px 0;
+            position: relative;
+        }
+        
+        .divider::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: #e5e7eb;
+        }
+        
+        .divider span {
+            background: white;
+            padding: 0 16px;
+            color: #6b7280;
+            font-size: 14px;
+            position: relative;
+        }
+        
+        .social-buttons {
+            display: flex;
+            gap: 12px;
+        }
+        
+        .social-button {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid #e5e7eb;
+            background: white;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .social-button:hover {
+            background: #f9fafb;
+            border-color: #d1d5db;
+        }
+        
+        .features-section {
+            padding: 32px;
+            background: #f8fafc;
+        }
+        
+        .features-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1f2937;
+            margin-bottom: 16px;
+        }
+        
+        .feature-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            margin-bottom: 16px;
+            padding: 12px;
+            background: white;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+        }
+        
+        .feature-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+        
+        .feature-content {
+            flex: 1;
+        }
+        
+        .feature-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #1f2937;
+            margin-bottom: 4px;
+        }
+        
+        .feature-description {
+            font-size: 12px;
+            color: #6b7280;
+            line-height: 1.4;
+        }
+        
+        .loading-state {
+            display: none;
+            min-height: 100vh;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .info-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #fef2f2;
+            border: 2px solid #fecaca;
+            border-radius: 8px;
+            padding: 16px;
+            max-width: 300px;
+            display: none;
+            z-index: 1000;
+        }
+        
+        .info-panel.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading State -->
+    <div class="loading-state" id="loadingState">
+        <div class="spinner"></div>
+    </div>
+
+    <!-- Main Auth Container -->
+    <div class="auth-container component">
+        <div class="component-label">AuthPage</div>
+        <div class="component-details">
+            Complete authentication page with login/register forms, social auth, and features preview
+        </div>
+        
+        <!-- Auth Header -->
+        <div class="auth-header component">
+            <div class="component-label">BrandHeader</div>
+            <div class="component-details">
+                BiteBase branding with logo and tagline
+            </div>
+            <div class="logo">🥂 B</div>
+            <div class="auth-title">BiteBase Intelligence</div>
+            <div class="auth-subtitle">Bangkok F&B Market Intelligence Platform</div>
+        </div>
+
+        <!-- Auth Forms -->
+        <div class="auth-forms component">
+            <div class="component-label">AuthForms</div>
+            <div class="component-details">
+                LoginForm and RegisterForm components with tab switching
+            </div>
+            
+            <!-- Tab Navigation -->
+            <div class="auth-tabs">
+                <button class="tab-button active" onclick="switchTab('login')">Sign In</button>
+                <button class="tab-button" onclick="switchTab('register')">Create Account</button>
+            </div>
+
+            <!-- Login Form -->
+            <div id="loginForm" class="auth-form">
+                <div class="form-group">
+                    <label class="form-label">Email</label>
+                    <input type="email" class="form-input" placeholder="Enter your email" />
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Password</label>
+                    <input type="password" class="form-input" placeholder="Enter your password" />
+                </div>
+                
+                <div class="checkbox-group">
+                    <div class="checkbox checked">✓</div>
+                    <label>Remember me</label>
+                </div>
+                
+                <button class="submit-button">Sign In</button>
+                
+                <div style="text-align: center; margin-top: 16px;">
+                    <a href="#" class="form-link">Forgot your password?</a>
+                </div>
+            </div>
+
+            <!-- Register Form (Hidden by default) -->
+            <div id="registerForm" class="auth-form" style="display: none;">
+                <div class="form-group">
+                    <label class="form-label">Full Name</label>
+                    <input type="text" class="form-input" placeholder="Enter your full name" />
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Email</label>
+                    <input type="email" class="form-input" placeholder="Enter your email" />
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Password</label>
+                    <input type="password" class="form-input" placeholder="Create a password" />
+                </div>
+                
+                <div class="checkbox-group">
+                    <div class="checkbox checked">✓</div>
+                    <label>I agree to the Terms and Conditions</label>
+                </div>
+                
+                <button class="submit-button">Create Account</button>
+            </div>
+
+            <!-- Social Auth Divider -->
+            <div class="divider">
+                <span>Or continue with</span>
+            </div>
+
+            <!-- Social Buttons -->
+            <div class="social-buttons">
+                <button class="social-button">
+                    <span>🔷</span> Google
+                </button>
+                <button class="social-button">
+                    <span>📘</span> Facebook
+                </button>
+            </div>
+        </div>
+
+        <!-- Features Section -->
+        <div class="features-section component">
+            <div class="component-label">FeaturesPreview</div>
+            <div class="component-details">
+                Preview of platform features shown on auth page
+            </div>
+            <div class="features-title">What you'll get access to:</div>
+            
+            <div class="feature-item">
+                <div class="feature-icon">🔬</div>
+                <div class="feature-content">
+                    <div class="feature-title">BiteBase Lab</div>
+                    <div class="feature-description">AI-powered data research and web scraping</div>
+                </div>
+            </div>
+            
+            <div class="feature-item">
+                <div class="feature-icon">📊</div>
+                <div class="feature-content">
+                    <div class="feature-title">Analytics Notebook</div>
+                    <div class="feature-description">Market research with 4Ps framework</div>
+                </div>
+            </div>
+            
+            <div class="feature-item">
+                <div class="feature-icon">🏗️</div>
+                <div class="feature-content">
+                    <div class="feature-title">Bangkok F&B Data</div>
+                    <div class="feature-description">Comprehensive restaurant and café insights</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Info Panel -->
+    <div class="info-panel" id="infoPanel">
+        <h3 style="margin-bottom: 8px; font-weight: 600;">🔐 Auth Page Wireframe</h3>
+        <p style="font-size: 14px; line-height: 1.5; color: #6b7280;">
+            This is the authentication page featuring:<br><br>
+            • <strong>LoginForm</strong>: Email/password authentication<br>
+            • <strong>RegisterForm</strong>: New user registration<br>
+            • <strong>Social Auth</strong>: Google/Facebook login<br>
+            • <strong>Features Preview</strong>: Platform overview<br><br>
+            Click the tabs to switch between login and register forms.
+        </p>
+    </div>
+
+    <script>
+        // Show info panel on load
+        setTimeout(() => {
+            document.getElementById('infoPanel').classList.add('show');
+        }, 500);
+
+        // Hide info panel after 10 seconds
+        setTimeout(() => {
+            document.getElementById('infoPanel').classList.remove('show');
+        }, 10000);
+
+        // Tab switching functionality
+        function switchTab(tab) {
+            const tabs = document.querySelectorAll('.tab-button');
+            const loginForm = document.getElementById('loginForm');
+            const registerForm = document.getElementById('registerForm');
+            
+            if (tab === 'login') {
+                tabs[0].classList.add('active');
+                tabs[1].classList.remove('active');
+                loginForm.style.display = 'block';
+                registerForm.style.display = 'none';
+            } else {
+                tabs[0].classList.remove('active');
+                tabs[1].classList.add('active');
+                loginForm.style.display = 'none';
+                registerForm.style.display = 'block';
+            }
+        }
+
+        // Simulate loading state
+        setTimeout(() => {
+            document.getElementById('loadingState').style.display = 'none';
+            document.querySelector('.auth-container').style.display = 'block';
+        }, 1000);
+    </script>
+</body>
+</html>
