@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BiteBase Intelligence - Lab Page Wireframe</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f8f9fa;
+            color: #333;
+        }
+        
+        .app-container {
+            display: flex;
+            height: 100vh;
+            background: white;
+        }
+        
+        .component {
+            border: 2px solid #e2e8f0;
+            background: #f8fafc;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+        
+        .component:hover {
+            border-color: #3b82f6;
+            background: #eff6ff;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        
+        .component-label {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            background: #3b82f6;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            z-index: 10;
+        }
+        
+        .component-details {
+            position: absolute;
+            bottom: 8px;
+            left: 8px;
+            right: 8px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            border: 1px solid #e2e8f0;
+        }
+        
+        .component:hover .component-details {
+            opacity: 1;
+        }
+        
+        /* Sidebar */
+        .sidebar {
+            width: 64px;
+            background: white;
+            border-right: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 16px 0;
+        }
+        
+        .logo {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            margin-bottom: 32px;
+        }
+        
+        .nav-button {
+            width: 48px;
+            height: 48px;
+            background: #f1f5f9;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .nav-button.active {
+            background: #3b82f6;
+            color: white;
+            border-color: #3b82f6;
+        }
+        
+        .nav-button:hover {
+            background: #3b82f6;
+            color: white;
+            border-color: #3b82f6;
+        }
+        
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            display: flex;
+        }
+        
+        .chat-sidebar {
+            width: 30%;
+            min-width: 320px;
+            max-width: 480px;
+            background: white;
+            border-right: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .chat-header {
+            padding: 16px;
+            border-bottom: 1px solid #e2e8f0;
+            background: #f8fafc;
+        }
+        
+        .chat-messages {
+            flex: 1;
+            padding: 16px;
+            overflow-y: auto;
+        }
+        
+        .message {
+            margin-bottom: 12px;
+            padding: 8px 12px;
+            border-radius: 8px;
+            max-width: 80%;
+        }
+        
+        .message.user {
+            background: #3b82f6;
+            color: white;
+            margin-left: auto;
+        }
+        
+        .message.assistant {
+            background: #f1f5f9;
+            color: #333;
+        }
+        
+        .chat-input {
+            padding: 16px;
+            border-top: 1px solid #e2e8f0;
+            background: #f8fafc;
+        }
+        
+        .input-area {
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px;
+            min-height: 60px;
+            margin-bottom: 8px;
+        }
+        
+        .input-controls {
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+        }
+        
+        .input-button {
+            width: 32px;
+            height: 32px;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        
+        .workspace-area {
+            flex: 1;
+            background: #f8fafc;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .workspace-header {
+            padding: 16px;
+            background: white;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .workspace-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1f2937;
+        }
+        
+        .workspace-subtitle {
+            font-size: 14px;
+            color: #6b7280;
+            margin-top: 4px;
+        }
+        
+        .workspace-badge {
+            background: #dbeafe;
+            color: #1d4ed8;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        
+        .workspace-content {
+            flex: 1;
+            padding: 24px;
+            overflow-y: auto;
+        }
+        
+        /* Lab Workspace Specific */
+        .lab-workspace {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            height: 100%;
+        }
+        
+        .data-panel {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #e2e8f0;
+        }
+        
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+        
+        .panel-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #1f2937;
+        }
+        
+        .panel-badge {
+            background: #10b981;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+        
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .data-table th {
+            text-align: left;
+            padding: 8px;
+            border-bottom: 2px solid #e5e7eb;
+            font-size: 12px;
+            font-weight: 600;
+            color: #6b7280;
+        }
+        
+        .data-table td {
+            padding: 8px;
+            border-bottom: 1px solid #f3f4f6;
+            font-size: 12px;
+        }
+        
+        .data-table tr:hover {
+            background: #f9fafb;
+        }
+        
+        .tools-panel {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #e2e8f0;
+        }
+        
+        .tool-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        
+        .tool-card {
+            padding: 16px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .tool-card:hover {
+            border-color: #3b82f6;
+            background: #eff6ff;
+        }
+        
+        .tool-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 20px;
+            margin: 0 auto 8px;
+        }
+        
+        .tool-name {
+            font-size: 14px;
+            font-weight: 600;
+            color: #1f2937;
+            margin-bottom: 4px;
+        }
+        
+        .tool-description {
+            font-size: 11px;
+            color: #6b7280;
+        }
+        
+        .results-panel {
+            grid-column: 1 / -1;
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #e2e8f0;
+        }
+        
+        .chart-container {
+            height: 200px;
+            background: #f9fafb;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 16px;
+            border: 1px solid #e5e7eb;
+        }
+        
+        .chart-placeholder {
+            text-align: center;
+            color: #6b7280;
+        }
+        
+        .status-bar {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 8px 0;
+            border-top: 1px solid #e5e7eb;
+            font-size: 12px;
+            color: #6b7280;
+        }
+        
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        
+        .status-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #10b981;
+        }
+        
+        .info-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #fef2f2;
+            border: 2px solid #fecaca;
+            border-radius: 8px;
+            padding: 16px;
+            max-width: 300px;
+            display: none;
+            z-index: 1000;
+        }
+        
+        .info-panel.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Component -->
+        <div class="sidebar component">
+            <div class="component-label">Sidebar</div>
+            <div class="component-details">
+                Navigation sidebar with logo, mode switching (Lab/Notebook), view controls, settings, help, and user menu
+            </div>
+            <div class="logo">B</div>
+            <div class="nav-button active">🧪</div>
+            <div class="nav-button">📓</div>
+            <div class="nav-button">💬</div>
+            <div class="nav-button">⚙️</div>
+            <div class="nav-button">❓</div>
+            <div class="nav-button">👤</div>
+        </div>
+
+        <!-- Main Content Area -->
+        <div class="main-content">
+            <!-- Chat Sidebar Component -->
+            <div class="chat-sidebar component">
+                <div class="component-label">ChatSidebar</div>
+                <div class="component-details">
+                    AI chat interface specialized for lab operations with data research tools and web scraping commands
+                </div>
+                <div class="chat-header">
+                    <div style="font-weight: 600;">BiteBase Lab AI</div>
+                    <div style="font-size: 12px; color: #6b7280;">Data Research Assistant</div>
+                </div>
+                <div class="chat-messages">
+                    <div class="message assistant">I'm ready to help you research Bangkok restaurant data. What would you like to explore?</div>
+                    <div class="message user">Scrape popular restaurants in Thonglor area</div>
+                    <div class="message assistant">I'll start web scraping Thonglor restaurants and analyze their data...</div>
+                    <div class="message user">Create a visualization of price ranges</div>
+                    <div class="message assistant">Generating price range analysis chart for you...</div>
+                </div>
+                <div class="chat-input">
+                    <div class="input-area">Ask me to scrape data, analyze trends, or create visualizations...</div>
+                    <div class="input-controls">
+                        <div class="input-button">📎</div>
+                        <div class="input-button">🎤</div>
+                        <div class="input-button" style="background: #3b82f6; color: white;">➤</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lab Workspace Area -->
+            <div class="workspace-area component">
+                <div class="component-label">LabWorkspace</div>
+                <div class="component-details">
+                    Lab-specific workspace with data panels, research tools, and results visualization
+                </div>
+                <div class="workspace-header">
+                    <div>
+                        <div class="workspace-title">BiteBase Lab</div>
+                        <div class="workspace-subtitle">AI-powered data research and preparation workspace</div>
+                    </div>
+                    <div class="workspace-badge">Research Mode</div>
+                </div>
+                <div class="workspace-content">
+                    <div class="lab-workspace">
+                        <!-- Data Sources Panel -->
+                        <div class="data-panel component">
+                            <div class="component-label">DataSources</div>
+                            <div class="component-details">
+                                Available data sources and scraped datasets
+                            </div>
+                            <div class="panel-header">
+                                <div class="panel-title">Data Sources</div>
+                                <div class="panel-badge">3 Active</div>
+                            </div>
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Source</th>
+                                        <th>Type</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>Wongnai</td>
+                                        <td>Reviews</td>
+                                        <td>✓ Ready</td>
+                                    </tr>
+                                    <tr>
+                                        <td>GrabFood</td>
+                                        <td>Menus</td>
+                                        <td>🔄 Scraping</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Google Maps</td>
+                                        <td>Locations</td>
+                                        <td>✓ Ready</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Facebook</td>
+                                        <td>Social</td>
+                                        <td>⏸ Queued</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Research Tools Panel -->
+                        <div class="tools-panel component">
+                            <div class="component-label">ResearchTools</div>
+                            <div class="component-details">
+                                AI-powered research tools for data collection and analysis
+                            </div>
+                            <div class="panel-header">
+                                <div class="panel-title">Research Tools</div>
+                            </div>
+                            <div class="tool-grid">
+                                <div class="tool-card">
+                                    <div class="tool-icon">🕷️</div>
+                                    <div class="tool-name">Web Scraper</div>
+                                    <div class="tool-description">Extract data from websites</div>
+                                </div>
+                                <div class="tool-card">
+                                    <div class="tool-icon">🧹</div>
+                                    <div class="tool-name">Data Cleaner</div>
+                                    <div class="tool-description">Clean and normalize data</div>
+                                </div>
+                                <div class="tool-card">
+                                    <div class="tool-icon">🔍</div>
+                                    <div class="tool-name">Trend Analysis</div>
+                                    <div class="tool-description">Identify patterns</div>
+                                </div>
+                                <div class="tool-card">
+                                    <div class="tool-icon">📊</div>
+                                    <div class="tool-name">Chart Generator</div>
+                                    <div class="tool-description">Create visualizations</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Results Panel -->
+                        <div class="results-panel component">
+                            <div class="component-label">ResultsPanel</div>
+                            <div class="component-details">
+                                Analysis results with charts and insights
+                            </div>
+                            <div class="panel-header">
+                                <div class="panel-title">Analysis Results</div>
+                                <div class="panel-badge" style="background: #3b82f6;">Live</div>
+                            </div>
+                            <div class="chart-container">
+                                <div class="chart-placeholder">
+                                    <div style="font-size: 24px; margin-bottom: 8px;">📈</div>
+                                    <div>Restaurant Price Distribution</div>
+                                    <div style="font-size: 12px; margin-top: 4px;">Thonglor Area - 150 venues</div>
+                                </div>
+                            </div>
+                            <div class="status-bar">
+                                <div class="status-item">
+                                    <div class="status-indicator"></div>
+                                    <span>Live Analysis</span>
+                                </div>
+                                <div class="status-item">
+                                    <span>⚡ Real-time updates</span>
+                                </div>
+                                <div class="status-item">
+                                    <span>📊 4 visualizations</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Info Panel -->
+    <div class="info-panel" id="infoPanel">
+        <h3 style="margin-bottom: 8px; font-weight: 600;">🧪 Lab Page Wireframe</h3>
+        <p style="font-size: 14px; line-height: 1.5; color: #6b7280;">
+            This is the Lab workspace featuring:<br><br>
+            • <strong>DataSources Panel</strong>: Available datasets and scraping status<br>
+            • <strong>Research Tools</strong>: AI-powered data collection and analysis tools<br>
+            • <strong>Results Panel</strong>: Live analysis results with visualizations<br>
+            • <strong>Lab Chat</strong>: Specialized AI assistant for research tasks<br><br>
+            The Lab is focused on data research, scraping, and preparation.
+        </p>
+    </div>
+
+    <script>
+        // Show info panel on load
+        setTimeout(() => {
+            document.getElementById('infoPanel').classList.add('show');
+        }, 500);
+
+        // Hide info panel after 10 seconds
+        setTimeout(() => {
+            document.getElementById('infoPanel').classList.remove('show');
+        }, 10000);
+
+        // Add interactive tool cards
+        document.querySelectorAll('.tool-card').forEach(card => {
+            card.addEventListener('click', function() {
+                alert('This tool would open in the Lab workspace!');
+            });
+        });
+    </script>
+</body>
+</html>
